@@ -124,6 +124,8 @@ target and sqrt(mean(min(return,0)^2)) across ALL daily periods as downside devi
 Undefined zero-denominator ratios and insufficient-sample volatility are null, not NaN
 or infinity. Profit factor is null without any losing disposal; win rate null without
 disposals. Breakeven disposals count in the win-rate denominator.
+Complete loss contributes -100% once; subsequent zero-to-zero sessions have zero returns.
+Recovery from zero equity is rejected because the scope excludes external cash flows.
 
 Gross two-way turnover = sum(abs(fill_quantity*fill_price))/mean(initial_cash, close_equities).
 Both buys and sells count, commissions do not. Also report gross traded notional and the

@@ -2,10 +2,16 @@ from __future__ import annotations
 
 import argparse
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
+import pandas as pd
+
+from trading_agent.backtest.accounting import Costs
+from trading_agent.backtest.report import compare_baselines, write_report
 from trading_agent.config import get_settings
 from trading_agent.logging import configure_logging, get_logger
+from trading_agent.market_data.cache import read_cache
 from trading_agent.market_data.models import AdjustmentStatus
 from trading_agent.market_data.providers import StooqProvider, YahooChartProvider
 from trading_agent.market_data.service import ingest_csv, ingest_from_provider
@@ -27,6 +33,16 @@ def build_parser() -> argparse.ArgumentParser:
     local.add_argument(
         "--adjustment-status", type=AdjustmentStatus, choices=list(AdjustmentStatus), required=True
     )
+    backtest = subparsers.add_parser(
+        "backtest", help="Compare offline synthetic research baselines"
+    )
+    backtest.add_argument("--cache-dir", type=Path, required=True)
+    backtest.add_argument("--output", type=Path, required=True)
+    backtest.add_argument("--price-mode", choices=["synthetic_adjusted"], required=True)
+    backtest.add_argument("--initial-cash", type=Decimal, default=Decimal("100000"))
+    backtest.add_argument("--commission-bps", type=Decimal, default=Decimal("1"))
+    backtest.add_argument("--slippage-bps", type=Decimal, default=Decimal("5"))
+    backtest.add_argument("--fixed-fee", type=Decimal, default=Decimal("0"))
     return parser
 
 
@@ -36,7 +52,27 @@ def main() -> None:
     configure_logging(settings.log_level)
     logger = get_logger(component="market_data_cli")
 
-    if args.command == "ingest":
+    if args.command == "backtest":
+        if args.output.exists():
+            raise FileExistsError("Choose a new report path; existing experiments are preserved")
+        paths = sorted(args.cache_dir.glob("*.csv.gz"))
+        if not paths:
+            raise ValueError("No checksummed cache files in the requested directory")
+        frame = pd.concat([read_cache(path) for path in paths], ignore_index=True)
+        report = compare_baselines(
+            frame,
+            initial_cash=args.initial_cash,
+            costs=Costs(args.commission_bps, args.slippage_bps, args.fixed_fee),
+            price_mode=args.price_mode,
+        )
+        write_report(report, args.output)
+        logger.info(
+            "research_backtest_completed",
+            output=str(args.output),
+            production_validation_eligible=False,
+            strategies=4,
+        )
+    elif args.command == "ingest":
         provider = YahooChartProvider() if args.provider == "yahoo" else StooqProvider()
         start = args.start or settings.market_data_start
         symbols = args.symbols or list(settings.market_data_universe)

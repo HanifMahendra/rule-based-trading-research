@@ -10,8 +10,9 @@ The repository currently contains the verified quantitative foundation:
 - point-in-time feature engineering with temporal leakage tests.
 - reviewed offline backtesting and Decimal portfolio accounting (Phase 3), with
   next-observed-open execution and explicit research metric conventions.
+- four versioned deterministic baselines and a complete audit-report CLI (Phase 4).
 
-Trading, broker integration, and live execution are not implemented. The configured
+Broker integration and live execution are not implemented. The configured
 broker mode is `PAPER`, and trading starts halted.
 
 ## Quick start (Windows PowerShell)
@@ -65,6 +66,7 @@ optional adapter. Local CSV ingestion is the reproducible fallback.
 src/trading_agent/       Python package
   market_data/           validation, providers, cache, ingestion
   features/              point-in-time feature calculations
+  backtest/              reviewed ledger, execution, metrics, baselines, reports
   db/                    SQLAlchemy metadata
 migrations/              Alembic schema history
 tests/                   unit and temporal-correctness tests
@@ -78,3 +80,13 @@ The accounting and execution contract, equations, invariants, and review finding
 `docs/PHASE3_SPEC.md`. Adjusted-price simulations use synthetic units, not real historical
 shares; every result is explicitly ineligible for production validation. No broker orders
 are submitted by the simulator.
+
+Run the four baseline strategies on the local cache:
+
+```powershell
+.venv/Scripts/python -m trading_agent.cli backtest --cache-dir data/cache/daily/yahoo_chart --output artifacts/research/comparison.json --price-mode synthetic_adjusted
+```
+
+See `docs/PHASE4_BASELINES.md` for signal rules, assumptions, audit format and the verified
+full-universe comparison. Full reports stay local and refuse overwrite. The Phase 5 data-
+methodology scope decision and proposed evaluation contract are in `docs/PHASE5_ENTRY_REVIEW.md`.

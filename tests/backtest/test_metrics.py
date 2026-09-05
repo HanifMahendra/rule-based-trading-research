@@ -76,6 +76,15 @@ def test_gains_only_have_zero_drawdown_and_undefined_downside_ratio() -> None:
     assert metrics.profit_factor is None
 
 
+def test_total_loss_is_absorbing_and_external_cash_is_rejected() -> None:
+    metrics = evaluate(path([100, 0, 0]))
+    assert metrics.cumulative_return == metrics.annualized_return == -1
+    assert metrics.maximum_drawdown == 1
+    assert metrics.annualized_volatility == pytest.approx(stdev([0, -1, 0]) * math.sqrt(252))
+    with pytest.raises(ValueError, match="external cash"):
+        evaluate(path([0, 10]))
+
+
 @pytest.mark.parametrize("periods", [0, -1, True, 1.5])
 def test_invalid_annualization(periods: int) -> None:
     with pytest.raises(ValueError):

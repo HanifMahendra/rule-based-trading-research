@@ -1,5 +1,45 @@
 # Architecture Decision Log
 
+## 2026-09-06 — Deterministic research comparison and Phase 5 scope gate
+
+**Context:** Reviewed accounting now permits credible implementation comparisons, while
+the existing cached data still cannot certify historical as-of inputs or universe selection.
+
+**Chosen approach:** Add four untuned, versioned baselines through the same causal engine,
+with full JSON audits and explicit ineligibility for production validation. Pause at the
+documented Phase 5 data-methodology decision before interpreting ML evaluation as leakage-
+audited evidence. Retain the concrete proposed fold/label/preprocessing contract for review.
+
+**Alternatives considered:** Automatically treat synthetic backtests as sufficient historical
+validation; silently expand Phase 1 into a provenance and corporate-action data service.
+
+**Reason:** Both alternatives would change the project's evidentiary or architectural scope.
+The operator can choose research-only ML explicitly or prioritize the data expansion.
+
+**Consequences:** Four strategies are available for offline research; no production policy
+or ML artifact is created. Reports preserve orders, fills, dispositions and valuations, are
+excluded from Git, and refuse overwrite. Keep one accepted plus at most two stress reports.
+
+**Verification:** 72 tests, lint, strict typing and a full eight-symbol 2018–2026 comparison
+pass. Complete-loss return metrics now handle an absorbing zero balance without division
+by zero or inventing recovery.
+
+## 2026-09-06 — Preserve CSV universe parsing through settings loading
+
+**Context:** CLI setup testing proved that loading the committed environment template fails:
+settings JSON decoding occurs before the existing CSV field validator.
+
+**Chosen approach:** Annotate only this field with `NoDecode`; retain the validator and all
+safety defaults. Set the settings dependency floor to the already locked/tested 2.15 API.
+
+**Alternatives considered:** Change the documented environment format to JSON; disable
+decoding globally; leave the CLI broken for users following the README.
+
+**Reason:** This is a narrow regression fix, not a redesign of Phase 0–2.
+
+**Consequences:** The existing comma-separated `.env.example` loads; real-template regression
+coverage supplements direct-constructor tests. No credentials or other settings are changed.
+
 ## 2026-09-06 — Reviewed offline accounting and execution contract
 
 **Context:** Phase 3 must not inherit midnight session labels as real execution timestamps,

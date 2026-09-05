@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class BrokerMode(StrEnum):
@@ -31,7 +32,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://trading_agent:change-me@localhost:5432/trading_agent"
     data_dir: Path = Path("data")
     market_data_start: date = date(2018, 1, 1)
-    market_data_universe: tuple[str, ...] = Field(
+    market_data_universe: Annotated[tuple[str, ...], NoDecode] = Field(
         default=("AAPL", "MSFT", "AMZN", "GOOGL", "META", "NVDA", "JPM", "SPY")
     )
 

@@ -41,9 +41,14 @@ def evaluate(result: BacktestResult, periods_per_year: int = 252) -> Metrics:
     if not closes:
         raise ValueError("No closing valuations")
     equity = np.array([float(result.ledger.initial_cash), *closes], dtype=float)
-    if not np.isfinite(equity).all() or (equity < 0).any() or (equity[:-1] <= 0).any():
+    if not np.isfinite(equity).all() or (equity < 0).any():
         raise ValueError("Invalid equity path for daily returns")
-    returns = equity[1:] / equity[:-1] - 1
+    if ((equity[:-1] == 0) & (equity[1:] != 0)).any():
+        raise ValueError("Equity cannot recover from zero without external cash flows")
+    # After complete loss, an absorbing 0 -> 0 session contributes zero return.
+    returns = (
+        np.divide(equity[1:], equity[:-1], out=np.ones(len(closes)), where=equity[:-1] != 0) - 1
+    )
     periods = len(returns)
     average = float(returns.mean())
     volatility = float(returns.std(ddof=1)) if periods > 1 else None
