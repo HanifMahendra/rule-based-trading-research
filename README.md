@@ -8,6 +8,8 @@ The repository currently contains the verified quantitative foundation:
 - reproducible Python configuration and PostgreSQL migrations;
 - normalized, validated daily OHLCV ingestion with deterministic local caching;
 - point-in-time feature engineering with temporal leakage tests.
+- reviewed offline backtesting and Decimal portfolio accounting (Phase 3), with
+  next-observed-open execution and explicit research metric conventions.
 
 Trading, broker integration, and live execution are not implemented. The configured
 broker mode is `PAPER`, and trading starts halted.
@@ -71,3 +73,8 @@ scripts/                 local bootstrap and checks
 ```
 
 See `docs/PROJECT_STATE.md` for the exact verified milestone and next gate.
+
+The accounting and execution contract, equations, invariants, and review findings are in
+`docs/PHASE3_SPEC.md`. Adjusted-price simulations use synthetic units, not real historical
+shares; every result is explicitly ineligible for production validation. No broker orders
+are submitted by the simulator.

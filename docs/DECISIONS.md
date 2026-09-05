@@ -1,5 +1,29 @@
 # Architecture Decision Log
 
+## 2026-09-06 — Reviewed offline accounting and execution contract
+
+**Context:** Phase 3 must not inherit midnight session labels as real execution timestamps,
+double-count costs, or treat retrospectively adjusted prices as raw historical shares.
+
+**Chosen approach:** Implement `PHASE3_SPEC.md` after an internal design second pass: logical
+OPEN/CLOSE events, next-observed-open fixed-quantity fills, immutable Decimal ledger,
+fee-inclusive average basis, bounded incremental fills with exact replay protection,
+complete marks, and explicitly defined research performance metrics.
+
+**Alternatives considered:** Same-close fills; binary float money; automatic gap sizing;
+raw-share dividends/splits inferred from cached adjusted prices; immediate broker coupling.
+
+**Reason:** These choices satisfy conservation and temporal invariants with testable semantics
+and preserve the existing ingestion/feature architecture. No new dependency or schema is needed.
+
+**Consequences:** The engine requires explicit synthetic-adjusted mode and marks every result
+ineligible for production validation. Unlimited opening liquidity, fractional synthetic units,
+immediate reuse of sale cash, aligned sessions, zero risk-free return, and 252 observed
+periods/year are declared simulation conventions. No operational execution guarantee follows.
+
+**Verification:** 55 tests pass, including partial/full exits, identity-conflict rejection,
+exact replay, 250 seeded transitions, future-mutation tests and independent metric oracles.
+
 ## 2026-09-05 — Private milestone remote
 
 **Context:** The verified Phase 0–2 state initially existed only in the isolated local
