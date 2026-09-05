@@ -1,0 +1,50 @@
+# Environment and secret material
+.env
+.env.*
+!.env.example
+secrets/
+credentials.json
+*.pem
+*.key
+
+# Python environments, bytecode, and tool caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Builds, runtime data, and local databases
+build/
+dist/
+data/cache/
+data/raw/
+artifacts/
+logs/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.duckdb
+
+# Model and training artifacts (metadata belongs in source control; binaries do not)
+models/
+checkpoints/
+*.ckpt
+*.joblib
+*.onnx
+*.pkl
+*.pt
+*.pth
+
+# Editor and frontend build output
+.idea/
+.vscode/
+node_modules/
+.next/
