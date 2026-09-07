@@ -1,5 +1,52 @@
 # Architecture Decision Log
 
+## 2026-09-07 — Explicit research-only Phase 5 and mandatory provenance remediation
+
+**Context:** The operator approved Phase 5 on the existing retrospectively adjusted cache,
+provided research/production distinctions are enforced in code and the cache is retained.
+
+**Chosen approach:** Introduce DatasetTier and bound DatasetEvidence, with a central
+fail-closed guard covering production validation/readiness/model selection, champion
+promotion, validated-edge/OOS certification claims and RL/paper-production/live decisions.
+Legacy and new caches are RESEARCH_ONLY. Claimed certification in this cache format fails;
+even a certified enum cannot authorize protected uses while the trusted verifier is absent.
+Examples, models and predictions cannot be relabelled into certified wrappers. Backtests,
+training, prediction and CLI checks use the common policy before their relevant side effects.
+
+Implement the predeclared `PHASE5_METHODOLOGY.md`: 12 dimensionless causal features,
+five-session DOWN/FLAT/UP labels with inclusive +/-1% band, whole-session expanding folds,
+label-end purges, train-only scaling, fixed small LR/RF/XGBoost models, classification and
+reliability diagnostics against a train-frequency benchmark. Retain local hashed research
+artifacts with no ranking, promotion, trading adapter or production loader.
+
+**Alternatives considered:** Prose warnings alone; a user-editable certification boolean;
+discarding the useful cache; silently upgrading Phase 1 into a complete as-of data service;
+selecting a winner on outer-fold scores or treating 2025+ as pristine holdout evidence.
+
+**Reason:** Code-level use gates permit useful research engineering without converting
+retrospective observations or current-universe selection into production-valid evidence.
+Hashes establish identity, not historic availability. The existing causal feature and
+accounting components remain intact; cache reads now parse exactly the bytes verified.
+
+**Consequences:** PIT-1 must establish immutable raw snapshots, provider/retrieval metadata,
+adjustment and corporate-action history, event/known-at semantics, version/parent hashes,
+reproducible as-of construction, historical universe coverage and independently audited
+certification bound to data and protocol. Missing evidence cannot be invented retroactively.
+Human promotion and deterministic safety gates remain separate after certification.
+
+**Contamination flags:** Overlapping labels and correlated symbols are not independent
+samples. Phase 4 already examined 2025+, so that period is not a pristine project holdout.
+Research choices (features, thresholds, model settings, folds) are not an approved production
+protocol. Later production evaluation needs a freshly frozen prospective/certified holdout.
+The Phase 5 exception does not silently waive Phase 6's original point-in-time acceptance;
+its research-scope extension or PIT-1 priority is the next material scope decision.
+
+**Verification:** 119 tests; lint and strict typing (28 source files); 91% total coverage;
+central governance and cache 100%. Twelve historical research fits pass, 24 artifact hashes
+match, all existing cache/manifest bytes are unchanged, and real-cache production validation
+fails while research training is allowed. Exact ML dependency lock and `pip check` pass.
+See `PHASE5_RESULTS.md`. No champion, execution authorization or validated-edge claim.
+
 ## 2026-09-06 — Deterministic research comparison and Phase 5 scope gate
 
 **Context:** Reviewed accounting now permits credible implementation comparisons, while

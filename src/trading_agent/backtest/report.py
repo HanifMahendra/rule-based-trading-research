@@ -14,6 +14,7 @@ from trading_agent.backtest.accounting import Costs
 from trading_agent.backtest.baselines import baseline_suite
 from trading_agent.backtest.engine import run_backtest
 from trading_agent.backtest.metrics import evaluate
+from trading_agent.governance import DatasetTier
 
 
 def _encode(value: object) -> str:
@@ -47,6 +48,7 @@ def compare_baselines(
     return {
         "report_version": 1,
         "production_validation_eligible": False,
+        "validation_tier": DatasetTier.RESEARCH_ONLY.value,
         "limitations": [
             "Synthetic adjusted units; no explicit dividends/splits or real-share accounting",
             "Retrospective adjustments and survivor-selected universe; not point-in-time proven",

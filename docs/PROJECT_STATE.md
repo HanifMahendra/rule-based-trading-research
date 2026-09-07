@@ -1,11 +1,12 @@
 # Project State
 
-Last updated: 2026-09-06 (Asia/Jakarta)
+Last updated: 2026-09-07 (Asia/Jakarta)
 
 ## Current phase
 
-Phase 4 — Deterministic Baselines (verified within synthetic research scope).
-Phase 5 entry review reached a data-methodology scope decision; training has not begun.
+Phase 5 — Supervised ML (verified RESEARCH_ONLY engineering).
+The operator explicitly resolved the adjusted-cache scope gate on 2026-09-07.
+Production-valid ML evaluation remains blocked by mandatory provenance milestone PIT-1.
 
 ## Repository and remote
 
@@ -30,6 +31,10 @@ Phase 5 entry review reached a data-methodology scope decision; training has not
   causal OHLCV callbacks, open/close valuation snapshots, and explicit performance metrics.
 - Phase 4 buy-and-hold, momentum, mean-reversion and trend baselines; versioned comparison
   CLI and complete local JSON audit export. Full 2018–2026 eight-symbol comparison passed.
+- Phase 5 code-enforced dataset tiers, legacy-cache research classification, protected-use
+  rejection, fixed causal feature/label interfaces, purged whole-session folds, train-only
+  Logistic Regression / Random Forest / XGBoost, diagnostic metrics and hashed local artifacts.
+  Twelve full-cache research fits passed; no model selection or production authorization.
 - Narrow Phase 0 repair: actual `.env.example` loading now reaches the comma-separated
   universe validator instead of failing premature JSON decoding; regression test added.
 
@@ -41,12 +46,17 @@ Yahoo/Stooq/local CSV -> normalizer/validator -> checksummed local cache
 PostgreSQL schema <- Alembic migrations (operational persistence foundation)
 Validated adjusted OHLCV -> causal strategy callback -> fixed-quantity next-open orders
   -> immutable offline ledger -> open/close snapshots -> metrics
+Checksummed RESEARCH_ONLY cache -> fixed features/labels -> purged expanding folds
+  -> train-only research models -> research predictions/diagnostics/artifacts
+Dataset evidence -> central use guard -> protected purposes denied (PIT-1 incomplete)
 ```
 
 ## Active strategies / models / policies
 
 Available offline strategies: buy_hold-v1, momentum-v1, mean_reversion-v1, trend-v1.
 Active production strategy/model/policy: none. No broker or production runtime exists.
+Local research models: Logistic Regression, Random Forest and XGBoost, four folds each.
+Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. No champion.
 
 ## Database migration state
 
@@ -57,8 +67,8 @@ Active production strategy/model/policy: none. No broker or production runtime e
 ## Test status
 
 - Ruff: passed.
-- Mypy strict mode: passed for 22 source files.
-- Pytest: 72 passed; total measured coverage 89%; accounting 97%, engine 95%, metrics 96%.
+- Mypy strict mode: passed for 28 source files.
+- Pytest: 119 passed; total measured coverage 91%; governance and cache 100%.
 - Phase 3: hand-calculated partial/full exits, costs, gap rejection, duplicate and conflicting
   fills, temporal mutation, missing marks/panels, seeded 250-transition conservation/replay,
   independent return/volatility/Sharpe/Sortino/turnover/drawdown oracles all pass.
@@ -72,6 +82,12 @@ Active production strategy/model/policy: none. No broker or production runtime e
 - Phase 4 regression tests: warm-up, signal/exit timing, repeatability, callback isolation,
   JSON audit round trip, CLI cache ingestion and no-overwrite behavior. Total-loss metrics
   also tested as an absorbing zero-equity state.
+- Phase 5: temporal/future-mutation, label boundary/purge, train-only scaling, deterministic
+  model fits, label-blind inference, missing/duplicate/naive prediction times, metric oracles,
+  failed-run persistence, serialization and all nine protected-use denial tests pass.
+- Historical ML: 12/12 runs succeeded; 24/24 artifact hashes matched; 17,448 input rows;
+  existing cache bytes unchanged. See `PHASE5_RESULTS.md` for counts, identities and commands.
+- Exact dependency lock updated; installed environment passes `pip check`.
 
 ## Broker mode and safety state
 
@@ -89,6 +105,12 @@ Active production strategy/model/policy: none. No broker or production runtime e
   concurrency, persistence and restart recovery remain unimplemented.
 - Current adjusted caches lack corporate-action history and point-in-time vintages. All
   backtest results are synthetic research and explicitly ineligible for production validation.
+- The same restriction is now enforced in the ML API and CLI. POINT_IN_TIME_CERTIFIED is
+  reserved: no trusted verifier exists yet, so even claimed certification cannot authorize
+  a protected workflow. Future endpoints must call the central guard before side effects.
+- Five-session overlapping labels, correlated symbols and survivor-selected universe prevent
+  independent-performance claims. Research choices cannot silently become a production
+  protocol. 2025+ was inspected in Phase 4 and is not an untouched holdout.
 - Same-session exchange-calendar gaps, survivorship bias and unmodeled intraday liquidity
   prevent interpreting these results as executable historical performance.
 - The immutable ledger scans its fill history for identity/quantity checks. Full multi-year
@@ -96,17 +118,23 @@ Active production strategy/model/policy: none. No broker or production runtime e
 
 ## Next planned milestone
 
-Phase 5 — after settling the scope in `PHASE5_ENTRY_REVIEW.md`, complete the prescribed
-leakage/walk-forward review, then implement Logistic Regression, Random Forest and XGBoost
-under the agreed data contract. Follow `ROADMAP.md` for later phases and review gates.
+PIT-1 — immutable raw-source snapshots, provider/retrieval metadata, adjustment/action
+provenance, content-addressed versions, event vs known-at semantics, reproducible as-of
+construction, historical universe coverage and a trusted independently audited verifier.
+This milestone precedes any production-valid ML evaluation; current cache remains research
+input. No provider, paid service or certification success path has been silently selected.
+
+Phase 6 remains the next functional phase. Its original point-in-time/OOS acceptance
+cannot be claimed on this cache. The operator's explicit exception names Phase 5; extending
+it to research-only regime detection is a scope decision, not implied production permission.
 
 ## Decisions requiring user input
 
 - A local PostgreSQL password/database is needed only when database integration testing begins.
-- Phase 5 methodology: explicitly research-only ML on the existing adjusted cache, or a
-  material extension of Phase 1 for verifiable as-of data/actions/universe coverage first.
-  The current cache cannot meet a provenance-verified validation claim; this is the reason
-  for stopping at the scope gate, not a request to approve ordinary next-phase coding.
+- Phase 5 scope is resolved and its research engineering is complete; no approval is pending
+  for that work. Before Phase 6, resolve whether the same research-only exception extends
+  to regime detection or prioritize the PIT-1 data-foundation expansion. No current data
+  can satisfy the original provenance-valid Phase 6 acceptance criteria.
 
 ## Astra review recommendations
 
@@ -114,5 +142,7 @@ Phase 3 accounting/execution review completed in-session, including a second pas
 adversarial tests. This is not an independent external review or live approval.
 Future required reviews include temporal ML evaluation, RL environment/reward semantics,
 operational execution idempotency, self-improvement promotion, and the pre-live audit.
-The concrete next review brief is `PHASE5_ENTRY_REVIEW.md`; no training or promotion has
-been performed before resolving its data-contract issue.
+Phase 5's resolved scope and internal temporal/eligibility second pass are recorded in
+`PHASE5_ENTRY_REVIEW.md` and `PHASE5_METHODOLOGY.md`. This is not an independent external
+Astra audit or provenance certification. PIT-1 requires independent as-of reconstruction
+review before production-valid evaluation; no research score removes that requirement.

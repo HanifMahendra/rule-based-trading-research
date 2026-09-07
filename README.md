@@ -11,6 +11,8 @@ The repository currently contains the verified quantitative foundation:
 - reviewed offline backtesting and Decimal portfolio accounting (Phase 3), with
   next-observed-open execution and explicit research metric conventions.
 - four versioned deterministic baselines and a complete audit-report CLI (Phase 4).
+- research-only Logistic Regression, Random Forest and XGBoost, purged temporal folds,
+  diagnostic reports and executable dataset-use restrictions (Phase 5).
 
 Broker integration and live execution are not implemented. The configured
 broker mode is `PAPER`, and trading starts halted.
@@ -67,6 +69,8 @@ src/trading_agent/       Python package
   market_data/           validation, providers, cache, ingestion
   features/              point-in-time feature calculations
   backtest/              reviewed ledger, execution, metrics, baselines, reports
+  governance.py          dataset tiers and fail-closed protected-use checks
+  ml/                    research features/labels, folds, models, diagnostics, experiments
   db/                    SQLAlchemy metadata
 migrations/              Alembic schema history
 tests/                   unit and temporal-correctness tests
@@ -88,5 +92,22 @@ Run the four baseline strategies on the local cache:
 ```
 
 See `docs/PHASE4_BASELINES.md` for signal rules, assumptions, audit format and the verified
-full-universe comparison. Full reports stay local and refuse overwrite. The Phase 5 data-
-methodology scope decision and proposed evaluation contract are in `docs/PHASE5_ENTRY_REVIEW.md`.
+full-universe comparison. Full reports stay local and refuse overwrite.
+
+## Research-only ML
+
+The current cache is always `RESEARCH_ONLY`, including legacy manifests. It remains
+useful development data, but cannot authorize production validation, model selection,
+champion promotion, or RL/paper-production/live decisions. Merely assigning
+`POINT_IN_TIME_CERTIFIED` is insufficient: the trusted verifier is intentionally unavailable
+until PIT-1 provenance remediation. No production model is selected by these commands.
+
+```powershell
+.venv/Scripts/python -m trading_agent.cli dataset-eligibility --cache-dir data/cache/daily/yahoo_chart --use RESEARCH_TRAINING
+.venv/Scripts/python -m trading_agent.cli ml-research --cache-dir data/cache/daily/yahoo_chart --output-dir artifacts/research/my-new-ml-run
+```
+
+Choose a new output directory for each run. `--use PRODUCTION_VALIDATION` fails closed.
+Keep artifacts local; never load an untrusted joblib/pickle file. See
+`docs/PHASE5_METHODOLOGY.md` for the fixed feature/label/split contract, contamination
+flags, retention rules and PIT-1 gate, and `docs/PHASE5_RESULTS.md` for engineering evidence.

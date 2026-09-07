@@ -10,6 +10,7 @@ import pandas as pd
 from trading_agent.backtest.accounting import Costs
 from trading_agent.backtest.report import compare_baselines, write_report
 from trading_agent.config import get_settings
+from trading_agent.governance import DataUse, require_data_use
 from trading_agent.logging import configure_logging, get_logger
 from trading_agent.market_data.cache import read_cache
 from trading_agent.market_data.models import AdjustmentStatus
@@ -43,6 +44,17 @@ def build_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--commission-bps", type=Decimal, default=Decimal("1"))
     backtest.add_argument("--slippage-bps", type=Decimal, default=Decimal("5"))
     backtest.add_argument("--fixed-fee", type=Decimal, default=Decimal("0"))
+    research = subparsers.add_parser("ml-research", help="Train the fixed research-only ML suite")
+    research.add_argument("--cache-dir", type=Path, required=True)
+    research.add_argument("--output-dir", type=Path, required=True)
+    research.add_argument(
+        "--use", type=DataUse, choices=list(DataUse), default=DataUse.RESEARCH_TRAINING
+    )
+    eligibility = subparsers.add_parser(
+        "dataset-eligibility", help="Check a dataset use; fail closed"
+    )
+    eligibility.add_argument("--cache-dir", type=Path, required=True)
+    eligibility.add_argument("--use", type=DataUse, choices=list(DataUse), required=True)
     return parser
 
 
@@ -52,7 +64,31 @@ def main() -> None:
     configure_logging(settings.log_level)
     logger = get_logger(component="market_data_cli")
 
-    if args.command == "backtest":
+    if args.command in ("ml-research", "dataset-eligibility"):
+        from trading_agent.ml.data import development_folds, load_examples
+
+        examples = load_examples(args.cache_dir)
+        require_data_use(examples.evidence, args.use)
+        if args.command == "dataset-eligibility":
+            logger.info(
+                "dataset_use_allowed",
+                use=args.use.value,
+                validation_tier=examples.evidence.validation_tier.value,
+            )
+            return
+        from trading_agent.ml.experiment import run_experiment
+
+        report = run_experiment(examples, development_folds(), args.output_dir, use=args.use)
+        logger.info(
+            "research_ml_completed",
+            status=report["status"],
+            output=str(args.output_dir),
+            validation_tier="RESEARCH_ONLY",
+            production_validation_eligible=False,
+        )
+        if report["status"] != "SUCCEEDED":
+            raise SystemExit(1)
+    elif args.command == "backtest":
         if args.output.exists():
             raise FileExistsError("Choose a new report path; existing experiments are preserved")
         paths = sorted(args.cache_dir.glob("*.csv.gz"))

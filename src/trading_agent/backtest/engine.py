@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal, Protocol
 
@@ -21,6 +21,7 @@ from trading_agent.backtest.accounting import (
     Snapshot,
     number,
 )
+from trading_agent.governance import DatasetEvidence, DatasetTier, DataUse, require_data_use
 from trading_agent.market_data.models import AdjustmentStatus
 from trading_agent.market_data.validation import normalize_and_validate
 
@@ -61,6 +62,14 @@ class BacktestResult:
     ledger: Ledger
     snapshots: tuple[Snapshot, ...]
     orders: tuple[OrderOutcome, ...]
+    validation_tier: DatasetTier = field(default=DatasetTier.RESEARCH_ONLY, init=False)
+
+    def __post_init__(self) -> None:
+        if self.production_validation_eligible:
+            raise ValueError("Synthetic research backtests cannot be production eligible")
+
+    def require_use(self, use: DataUse) -> None:
+        require_data_use(DatasetEvidence(self.data_sha256, self.validation_tier), use)
 
 
 def prepare_bars(frame: pd.DataFrame) -> pd.DataFrame:
@@ -120,6 +129,7 @@ def run_backtest(
     initial_cash: Decimal = Decimal("100000"),
     costs: Costs = DEFAULT_COSTS,
     strategy_version: str = "custom-v1",
+    use: DataUse = DataUse.RESEARCH_EVALUATION,
 ) -> BacktestResult:
     if price_mode != "synthetic_adjusted":
         raise ValueError("Explicit synthetic_adjusted research mode is required")
@@ -127,6 +137,7 @@ def run_backtest(
         raise ValueError("Strategy version is required")
     bars = prepare_bars(frame)
     digest = hashlib.sha256(bars.to_csv(index=False, lineterminator="\n").encode()).hexdigest()
+    require_data_use(DatasetEvidence(digest), use)
     ledger = Ledger.start(initial_cash)
     pending: list[Order] = []
     outcomes: list[OrderOutcome] = []

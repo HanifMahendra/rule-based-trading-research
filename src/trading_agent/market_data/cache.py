@@ -7,11 +7,13 @@ import hashlib
 import json
 import os
 from dataclasses import asdict
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import pandas as pd
 
+from trading_agent.governance import DatasetTier, cache_tier
 from trading_agent.market_data.models import NormalizedMarketData
 
 
@@ -30,6 +32,7 @@ def write_cache(dataset: NormalizedMarketData, cache_root: Path) -> tuple[Path, 
     manifest["adjustment_status"] = dataset.report.adjustment_status.value
     manifest["content_sha256"] = digest
     manifest["format_version"] = 1
+    manifest["validation_tier"] = DatasetTier.RESEARCH_ONLY.value
 
     _atomic_write_gzip(data_path, csv_bytes)
     _atomic_write_text(manifest_path, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
@@ -41,10 +44,15 @@ def read_cache(data_path: Path) -> pd.DataFrame:
     with gzip.open(data_path, "rb") as handle:
         csv_bytes = handle.read()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    tier = cache_tier(manifest.get("validation_tier", DatasetTier.RESEARCH_ONLY.value))
     actual = hashlib.sha256(csv_bytes).hexdigest()
     if actual != manifest["content_sha256"]:
         raise ValueError(f"Cache checksum mismatch: {data_path}")
-    return pd.read_csv(data_path, parse_dates=["timestamp"])
+    # Parse exactly the bytes that passed verification, not a second filesystem read.
+    frame = pd.read_csv(BytesIO(csv_bytes), parse_dates=["timestamp"])
+    frame.attrs["validation_tier"] = tier.value
+    frame.attrs["source_content_sha256"] = actual
+    return frame
 
 
 def _atomic_write_gzip(path: Path, content: bytes) -> None:

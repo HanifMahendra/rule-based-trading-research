@@ -12,8 +12,9 @@ material scope decisions, paid services, or a prescribed safety review require e
 | 2 | Causal technical features and temporal tests | Implemented on fixed input snapshots |
 | 3 | Backtesting, portfolio accounting, fees/slippage and metrics | Verified synthetic research scope |
 | 4 | Buy-and-hold, momentum, mean reversion, trend baselines | Verified synthetic research scope |
-| 5 | Logistic Regression, Random Forest, XGBoost; purged walk-forward evaluation | Entry review and data-scope decision pending |
-| 6 | Rule regimes, then K-Means/GMM; train-only out-of-sample evaluation | Not started |
+| 5 | Logistic Regression, Random Forest, XGBoost; purged walk-forward diagnostics | Verified RESEARCH_ONLY; 12 runs; no selection/promotion |
+| PIT-1 | Immutable source snapshots, available-at/actions/universe provenance, versioned as-of construction and trusted certificate verification | Required before ANY production-valid ML evaluation; not implemented |
+| 6 | Rule regimes, then K-Means/GMM; train-only out-of-sample evaluation | Next functional phase; needs certified inputs or explicit extension of research-only scope |
 | 7 | Quantitative regime/strategy performance allocation updates | Not started |
 | 8 | Small Gymnasium/SB3 RL policy with bounded allocation and risk-aware reward | Not started; environment/reward Astra review |
 | 9 | Independent deterministic risk engine and three-way supervision gateway | Not started |
@@ -30,3 +31,10 @@ Self-improvement never authorizes self-deployment. Models cannot modify hard ris
 Live execution remains disabled; successful historical research alone cannot open the live
 gate. Initial live trading, if separately approved after all gates, requires approval of
 every trade. Paid dependencies and remote training require explicit cost authorization.
+
+The operator's 2026-09-07 exception authorizes Phase 5 engineering on the existing
+retrospectively adjusted cache. It does not certify historical availability or authorize
+RL/paper-production/live decisions. PIT-1 is an evidentiary prerequisite, not permission
+to discard the current cache. The central dataset-use guard has no production success
+path until a trusted verifier is implemented and independently reviewed. Research model
+scores and selection choices must not be reused as a frozen production evaluation protocol.

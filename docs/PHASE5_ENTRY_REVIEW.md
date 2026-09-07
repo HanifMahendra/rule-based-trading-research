@@ -1,6 +1,20 @@
 # Phase 5 entry review: data-methodology decision
 
-Date: 2026-09-06. Status: concrete review brief; training has not begun.
+Original brief: 2026-09-06. Resolved: 2026-09-07 by explicit operator approval of
+RESEARCH_ONLY Phase 5 engineering. The original evidence and alternatives below are
+retained as decision history, not an outstanding request for approval.
+
+## Resolution
+
+Implemented contract and internal temporal/eligibility review:
+`PHASE5_METHODOLOGY.md`. The adjusted cache is retained unchanged and classified in code
+as RESEARCH_ONLY. Protected uses fail closed, including when metadata merely claims
+POINT_IN_TIME_CERTIFIED; PIT-1 must supply actual provenance and a trusted verifier first.
+Logistic Regression, Random Forest and XGBoost research runs are now implemented.
+
+The approved contract supersedes two proposals in the original brief: no ML trading/PnL
+comparison or production selection is performed, and 2025+ is not a pristine holdout
+because Phase 4 already examined it. Only classification diagnostics are produced.
 
 The prescribed next escalation is the leakage and walk-forward methodology audit. The
 Phase 3 accounting review resolves engine causality but cannot certify data vintage.
@@ -21,7 +35,7 @@ Repository rule 8 and the roadmap's Phase 5/temporal-evaluation requirements app
 5. The reviewed backtest therefore deliberately sets production validation eligibility
    to false. A high model score cannot remove these limitations.
 
-## Concrete paths for the operator's methodological decision
+## Original alternatives for the operator's methodological decision
 
 **Research-only ML:** Keep the existing dataset and explicitly scope Phase 5 to synthetic
 experimentation. Preserve ineligibility for production validation on every training run,
@@ -37,9 +51,10 @@ an unapproved recurring cost. No paid service has been selected or requested.
 
 The choice matters because silently treating research-only scores as the required leakage-
 audited acceptance evidence would weaken the roadmap; silently expanding Phase 1 would
-exceed the request to preserve working components. Stop at this explicit scope decision.
+exceed the request to preserve working components. This was the original stopping gate;
+the operator has now chosen the first path explicitly.
 
-## Proposed next evaluation contract, for review before training
+## Original proposed evaluation contract (superseded by PHASE5_METHODOLOGY.md)
 
 - DOWN/FLAT/UP labels: fixed five-observed-session future close return with a predeclared
   neutral band. Each example carries feature time and label-end time. Classification
@@ -59,5 +74,5 @@ exceed the request to preserve working components. Stop at this explicit scope d
 - Test future-price perturbations, cross-symbol dates, train-only preprocessing, label
   purge boundaries, missing classes, reproducibility and explicit ineligibility propagation.
 
-No models, candidate promotions, new credentials, or external training jobs are created
-until the scope above is settled and this methodology review is completed.
+At the original gate no models had been trained. Its resolution permits local research
+models only, not candidate promotions, new credentials or external training jobs.
