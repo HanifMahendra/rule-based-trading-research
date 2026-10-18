@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Sequence
+import os
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -88,6 +90,7 @@ def suite_v2(symbols: Sequence[str], hold_symbol: str | None = "SPY") -> tuple[C
 
 
 _WORKER: dict[str, Any] = {}
+THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
 
 
 def _init_worker(
@@ -138,8 +141,29 @@ def _run_random(
     if workers <= 1:
         _init_worker(*arguments)
         return [_random_run(spec) for spec in specs]
-    with ProcessPoolExecutor(workers, initializer=_init_worker, initargs=arguments) as pool:
+    with (
+        _single_threaded_workers(),
+        ProcessPoolExecutor(workers, initializer=_init_worker, initargs=arguments) as pool,
+    ):
         return list(pool.map(_random_run, specs, chunksize=4))  # order follows specs
+
+
+@contextmanager
+def _single_threaded_workers() -> Iterator[None]:
+    """Spawned workers inherit one native math thread each (no BLAS/OpenMP oversubscription).
+
+    Measured on 2026-10-18 with no throughput change; it is kept as a safe default.
+    """
+    previous = {name: os.environ.get(name) for name in THREAD_ENV}
+    os.environ.update(dict.fromkeys(THREAD_ENV, "1"))
+    try:
+        yield
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def _rank(value: float | None, values: Sequence[float | None]) -> float | None:

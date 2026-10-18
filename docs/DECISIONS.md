@@ -1,5 +1,32 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Parallel random-entry contention diagnosis
+
+**Context:** The Step 3 run averaged about 16 s per random-entry run under 15 workers, against
+about 4 s in a single process. The owner asked for a cheap diagnosis only.
+
+**Findings:** The machine is an AMD Ryzen 7 7730U laptop CPU with 8 physical cores and 16
+logical processors (SMT), with 15.4 GB RAM. Throughput for the momentum-v1 random-entry
+profile on the equity testbed (each run includes worker spawn and import time):
+
+| Workers | Runs | Wall, env unset | Wall, `OMP/MKL/OPENBLAS_NUM_THREADS=1` | Throughput (unset / set) |
+|---:|---:|---:|---:|---:|
+| 1 | 3 | 13.2 s | 14.9 s | 0.23 / 0.20 runs/s |
+| 4 | 8 | 22.4 s | 24.1 s | 0.36 / 0.33 runs/s |
+| 8 | 16 | 30.0 s | 31.3 s | 0.53 / 0.51 runs/s |
+| 15 | 30 | 45.6 s | 44.6 s | 0.66 / 0.67 runs/s |
+
+The thread variables make no measurable difference: the workload is pure Python and Decimal,
+not BLAS. Scaling is sublinear (2.9x at 15 workers). This is consistent with SMT sharing 8
+physical cores, all-core clock reduction on a power-limited U-series CPU, and per-worker spawn
+overhead. After the change, the re-measurement was 30.7 s (8 workers) and 47.5 s (15), unchanged
+within noise.
+
+**Chosen approach:** Workers inherit `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and
+`OPENBLAS_NUM_THREADS` = 1 (restored in the parent afterwards) as a safe default. No further
+optimization, by owner instruction. Using about 8 workers gives most of the throughput with half
+the processes.
+
 ## 2026-10-18 — Documentation aligned with code (Step 6)
 
 **Context:** Audit findings D-1 to D-6 listed documentation claims that differed from code.

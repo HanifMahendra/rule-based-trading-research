@@ -356,3 +356,15 @@ def test_high_dsr_without_beating_random_is_labeled_exposure(
     gate = {r["label"]: r["edge_gate_criteria"] for r in report["runs"]}["buy_hold-v1"]
     assert gate["deflated_sharpe_at_least_0_95"] and not gate["both_criteria_met"]
     assert "not skill" in gate["interpretation"]
+
+
+def test_worker_thread_environment_is_restored(monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    from trading_agent.backtest.comparison import THREAD_ENV, _single_threaded_workers
+
+    monkeypatch.setenv("OMP_NUM_THREADS", "8")
+    monkeypatch.delenv("MKL_NUM_THREADS", raising=False)
+    with _single_threaded_workers():
+        assert all(os.environ[name] == "1" for name in THREAD_ENV)
+    assert os.environ["OMP_NUM_THREADS"] == "8" and "MKL_NUM_THREADS" not in os.environ
