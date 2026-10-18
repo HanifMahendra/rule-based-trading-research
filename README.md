@@ -97,6 +97,11 @@ Run the four baseline strategies on the local cache:
 .venv/Scripts/python -m trading_agent.cli backtest --cache-dir data/cache/daily/yahoo_chart --output artifacts/research/comparison.json --price-mode synthetic_adjusted
 ```
 
+Suite v2 (`--suite v2 --seeds 200`) adds single-asset hold, equal-weight and 10%-band v2
+baselines, ranks every timing strategy inside a matched random-entry distribution, reports
+round-trip metrics and the Deflated Sharpe Ratio, and appends to
+`artifacts/experiments/log.jsonl`. See `docs/BASELINES_V2.md`.
+
 See `docs/PHASE4_BASELINES.md` for signal rules, assumptions, audit format and the verified
 full-universe comparison. Full reports stay local and refuse overwrite.
 

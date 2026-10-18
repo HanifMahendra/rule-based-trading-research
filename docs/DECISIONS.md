@@ -1,5 +1,32 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Baseline suite v2 and the random-entry null model (Step 3)
+
+**Context:** Audit findings A-4/A-5. v1 baselines resize daily (inflated fills, costs and a
+disposal-level win rate), and there was no single-asset benchmark or random-entry
+distribution. The owner approved spy_hold-v1, an equal-weight benchmark, v2 baselines with a
+10% band, random_entry-v1 with at least 200 seeds and percentiles, and round-trip metrics, all
+asset-agnostic. v1 stays intact.
+
+**Chosen approach:** New classes in `backtest/benchmarks.py` reuse the factored v1 signal and
+sizing functions. A zero band reproduces v1 exactly (tested). The random-entry null model is a
+per-symbol two-state Markov chain matched to each timing strategy's realized post-warm-up
+exposure, mean round-trip holding, warm-up and band, with seeded per-symbol PCG64 streams so
+results do not depend on worker count. Round trips run from a zero position back to zero. The
+Deflated Sharpe Ratio counts the named variants as trials. `--suite v2` writes a report
+(`report_version` 2, scope labeled full-period in-sample) and appends every named experiment,
+or a failure, to `artifacts/experiments/log.jsonl`. v1 remains the CLI default.
+
+**Alternatives considered:** One shared random distribution for all strategies (ignores
+exposure differences); i.i.d. daily coin flips (unrealistic holding periods); Monte-Carlo
+resampling of strategy returns (tests path luck, not entry timing).
+
+**Consequences:** On the equity testbed, no timing strategy exceeds the 95th percentile of its
+matched random-entry Sharpe distribution (30–38.5th percentile). See `BASELINES_V2.md`. This
+is infrastructure validation, not the target-instrument gate. Random-entry runs take about
+16 s each under 15-way parallelism (1,331 s total); faster batch evaluation may be needed for
+walk-forward gates. Short-side tests await a ledger that supports shorts.
+
 ## 2026-10-18 — Backtest performance with exact v1 equivalence (Step 4)
 
 **Context:** Audit finding C-2. The random-entry distribution (Step 3) needs hundreds of
