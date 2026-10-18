@@ -20,7 +20,8 @@ prediction-identity hardening; neither run is a production candidate. No cache w
 - All 12 runs succeeded. Each fold fits all three predeclared models independently.
 - All 24 serialized model/prediction SHA256 checks passed. The verified folder contains
   38 files, 4,285,124 bytes (~4.1 MiB), excluded from source control.
-- All existing cache data and manifest files match their pre-experiment byte hashes.
+- All existing cache data and manifest files match their pre-experiment byte hashes. (At the
+  time this was procedural; since Step 2 on 2026-10-18 cache writers refuse to overwrite.)
 - Models, predictions and reports remain RESEARCH_ONLY with production eligibility false.
 - No selection, promotion, probability-to-order policy, paper-production or RL authorization.
 

@@ -1,5 +1,22 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Documentation aligned with code (Step 6)
+
+**Context:** Audit findings D-1 to D-6 listed documentation claims that differed from code.
+
+**Chosen approach:** D-1: cache-retention claims now note that code enforces them since Step 2.
+D-2: the README states that Yahoo corporate-action events are recorded verbatim in manifest v2,
+not interpreted. D-3: "point-in-time feature engineering" becomes "causal (prefix-only)"
+wherever it described Phase 2. Point-in-time remains the requirement in `RULES.md` rule 8.
+D-4: `trading_halted`/`broker_mode` are described as reserved settings. D-5: PostgreSQL is
+described as dormant by owner decision. The 2026-09-05 decision below remains the long-term
+intent but has no implementation consequence today. D-6: the roadmap's auto-push and
+"continue automatically" clauses were already replaced in Step 0; no other occurrence
+remains. Decision-log entries are history and are superseded, never rewritten.
+
+**Consequences:** `AUDIT.md` gains a follow-up status table; the audit body remains the
+snapshot at `d296402`.
+
 ## 2026-10-18 — Code cleanup (Step 5)
 
 **Context:** Audit findings C-3, C-4, C-6 and B-2.

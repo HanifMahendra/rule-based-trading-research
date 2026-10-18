@@ -8,7 +8,8 @@ The scope decision in PHASE5_ENTRY_REVIEW.md is resolved; no production authoriz
 `DatasetTier` distinguishes RESEARCH_ONLY and POINT_IN_TIME_CERTIFIED. Legacy manifests
 default to research; new caches declare research explicitly. A cache claiming certification
 is rejected: this format has no evidence to support that claim. Cache reads now parse the
-same bytes they hash, avoiding a second-read race. Existing files are retained unchanged.
+same bytes they hash, avoiding a second-read race. Existing files are retained unchanged; since
+2026-10-18 (Step 2) cache writers also refuse to overwrite any file, so this is enforced by code.
 
 Dataset evidence travels with examples, models, predictions and evaluation artifacts.
 `require_data_use` blocks production validation, readiness, model selection, champion

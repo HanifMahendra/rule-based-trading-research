@@ -3,19 +3,26 @@
 A human-supervised, local-first quantitative trading system built around one
 non-negotiable rule: **self-improvement does not imply self-deployment**.
 
+The current direction (`docs/VISION.md`, 2026-10-18) targets explainable SMC/ICT concept
+detectors and ML on BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h. None of that is
+implemented yet. The US-equity pipeline below is a frozen infrastructure regression testbed.
+
 The repository currently contains the verified quantitative foundation:
 
-- reproducible Python configuration and PostgreSQL migrations;
-- normalized, validated daily OHLCV ingestion with deterministic local caching;
-- point-in-time feature engineering with temporal leakage tests.
+- reproducible Python configuration and dormant PostgreSQL migrations;
+- normalized, validated daily OHLCV ingestion with replaceable market calendars, a
+  closed-candle guard and versioned, never-overwritten local snapshots;
+- causal (prefix-only) feature engineering with temporal leakage tests. Inputs are fixed,
+  retrospectively adjusted snapshots, so this is not point-in-time provenance.
 - reviewed offline backtesting and Decimal portfolio accounting (Phase 3), with
   next-observed-open execution and explicit research metric conventions.
 - four versioned deterministic baselines and a complete audit-report CLI (Phase 4).
 - research-only Logistic Regression, Random Forest and XGBoost, purged temporal folds,
   diagnostic reports and executable dataset-use restrictions (Phase 5).
 
-Broker integration and live execution are not implemented. The configured
-broker mode is `PAPER`, and trading starts halted.
+Broker integration and live execution are not implemented. The configured broker mode is
+`PAPER` and `trading_halted` defaults to true. These are reserved settings: no code path
+trades yet, so nothing reads them.
 
 ## Quick start (Windows PowerShell)
 
@@ -28,8 +35,9 @@ Copy-Item .env.example .env
 `requirements-dev.lock` pins the exact environment verified on Windows/Python 3.12;
 `pyproject.toml` remains the package's compatible dependency declaration.
 
-PostgreSQL is optional for unit tests and local cached research. To create application
-tables, first create an empty local database/user matching `.env`, then run:
+PostgreSQL is dormant by owner decision: no application code reads or writes it, and research
+uses the local file cache. To create the schema anyway, first create an empty local
+database/user matching `.env` (the placeholder password is refused), then run:
 
 ```powershell
 .venv/Scripts/alembic upgrade head
@@ -62,8 +70,9 @@ Rows are normalized to UTC daily timestamps. Missing sessions are reported, not
 fabricated; exact duplicate rows are removed and conflicting duplicates fail.
 
 The Yahoo adapter applies its adjusted-close factor consistently to open, high, low, and
-close and records the data as adjusted. Corporate-action event metadata is inspected at
-the provider boundary. Yahoo and Stooq are unofficial, zero-cost adapters without an
+close and records the data as adjusted. Yahoo's corporate-action events are stored verbatim
+in each v2 snapshot manifest (`provider_events`); they are recorded, not interpreted or
+validated. Yahoo and Stooq are unofficial, zero-cost adapters without an
 availability guarantee; neither is an architectural dependency. Stooq currently presents
 a browser-verification challenge to programmatic requests and is retained only as an
 optional adapter. Local CSV ingestion is the reproducible fallback.
@@ -73,7 +82,7 @@ optional adapter. Local CSV ingestion is the reproducible fallback.
 ```text
 src/trading_agent/       Python package
   market_data/           validation, providers, cache, ingestion
-  features/              point-in-time feature calculations
+  features/              causal (prefix-only) feature calculations
   backtest/              reviewed ledger, execution, metrics, baselines, reports
   governance.py          dataset tiers and fail-closed protected-use checks
   ml/                    research features/labels, folds, models, diagnostics, experiments

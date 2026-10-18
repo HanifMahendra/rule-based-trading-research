@@ -9,7 +9,8 @@ RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision reco
 replaceable market calendars) Step 2 (versioned, never-overwritten cache with manifest v2), Step 4 (backtest performance,
 6.0x faster with a byte-identical v1 report) and Step 3 (baseline suite v2 with matched
 random-entry distributions; see `BASELINES_V2.md`) are done. The owner approved continuing on
-2026-10-18; Step 5 (code cleanup) is done.
+2026-10-18; Step 5 (code cleanup) and Step 6
+(documentation aligned with code) are done.
 The target is now BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h (see `VISION.md`). The
 US-equity pipeline and cache are a frozen infrastructure regression testbed. Equity PIT-1 is
 cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
@@ -31,7 +32,7 @@ cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
 - Phase 1 normalized daily OHLCV ingestion, validation, duplicate handling, UTC
   normalization, gap reporting, adjustment provenance, provider abstraction, Stooq
   adapter, and checksummed local cache.
-- Phase 2 close-bar point-in-time returns, rolling returns, SMA distance, momentum, RSI,
+- Phase 2 causal (prefix-only) close-bar returns, rolling returns, SMA distance, momentum, RSI,
   MACD, ATR, rolling volatility, and volume-change features.
 - Phase 3 specification and prescribed accounting/execution review, immutable Decimal ledger,
   next-observed-open engine, incremental fill replay protection, cost basis/PnL accounting,
@@ -50,8 +51,8 @@ cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
 ```text
 Yahoo/Stooq/local CSV -> normalizer/validator -> closed-candle guard (market calendars)
   -> new never-overwritten v2 snapshot (legacy v1 cache read-only)
-                                             -> point-in-time feature engine
-PostgreSQL schema <- Alembic migrations (operational persistence foundation)
+                                             -> causal (prefix-only) feature engine
+PostgreSQL schema <- Alembic migrations (dormant by owner decision; no code reads/writes it)
 Validated adjusted OHLCV -> causal strategy callback -> fixed-quantity next-open orders
   -> immutable offline ledger -> open/close snapshots -> metrics
 Checksummed RESEARCH_ONLY cache -> fixed features/labels -> purged expanding folds
@@ -105,7 +106,7 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 ## Broker mode and safety state
 
 - Broker mode: `PAPER`
-- Trading halted by default: `true`
+- Trading halted by default: `true` (reserved setting; no trading code path reads it yet)
 - No broker or order submission implementation exists.
 
 ## Known issues and unresolved risks
