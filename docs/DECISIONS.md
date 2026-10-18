@@ -1,5 +1,40 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Backtest performance with exact v1 equivalence (Step 4)
+
+**Context:** Audit finding C-2. The random-entry distribution (Step 3) needs hundreds of
+full simulations, but the v1 comparison took 113.7 s on the 17,448-bar testbed. The owner
+required equivalence tests against v1 and timings before and after.
+
+**Chosen approach:** (1) An append-only fill index cached outside the dataclass fields
+(`_FillIndex`) replaces two full history scans per fill. Only the lineage tip uses or extends
+it, so branching from an older ledger rebuilds an exact index, and equality, `asdict` and
+reports are unchanged. (2) The engine computes session row blocks once and converts prices
+to `Decimal` once from the same float64 values. It passes `bars.iloc[:n]` copies instead of a
+boolean-mask copy per session. (3) Baselines select each symbol's closes from one
+`pd.factorize` pass and numpy arrays. The v1 signal rules are factored into
+`signal_active`/`target_quantity` for reuse by later versions, without behavioral change.
+
+**Verification:** The real-cache v1 comparison report is byte-identical before and after
+(SHA256 `5a0dc328…0623`, 66,978,156 bytes). New tests compare the indexed ledger with a
+verbatim copy of the v1 history scan over 600 seeded steps with replays, conflicts, partial
+fills and branches (every decision branch asserted). They also compare engine histories and
+baseline decisions, including shuffled histories, with the v1 code, and they pin the
+synthetic v1 report SHA256 produced by the pre-optimization commit `9f47fbd`.
+
+| Run (Windows, CPython 3.12, one process) | Before | After |
+|---|---:|---:|
+| buy_hold run+evaluate | 5.22 s | 1.61 s |
+| momentum run+evaluate | 34.17 s | 4.13 s |
+| mean_reversion run+evaluate | 18.24 s | 3.03 s |
+| trend run+evaluate | 46.19 s | 4.11 s |
+| compare_baselines (all four) | 110.22 s | 15.20 s |
+| + write_report | 3.45 s | 3.81 s |
+| total | 113.67 s | 19.00 s |
+
+**Consequences:** The remaining time is dominated by Decimal ledger validation, which is
+intentional. Report serialization via `asdict` is unchanged.
+
 ## 2026-10-18 — Versioned, never-overwritten cache with manifest v2 (Step 2)
 
 **Context:** Audit findings C-1/D-1: `write_cache` silently replaced files on re-ingestion,

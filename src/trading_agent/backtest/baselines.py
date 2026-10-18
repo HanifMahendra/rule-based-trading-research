@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal, localcontext
 from typing import Literal
 
+import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
 
 from trading_agent.backtest.accounting import CONTEXT, ZERO, Side, Snapshot, number
 from trading_agent.backtest.engine import Intent
@@ -48,45 +50,69 @@ class Baseline:
         if self.name == "buy_hold" and history.timestamp.nunique() != 1:
             return []
         positions = {p.symbol: p.quantity for p in portfolio.positions}
-        symbols = sorted(history.symbol.unique())
+        series = closes_by_symbol(history)
         intents: list[Intent] = []
         with localcontext(CONTEXT):
-            sleeve = portfolio.equity * self.allocation / len(symbols)
-            for symbol in symbols:
-                close = history.loc[history.symbol == symbol, "close"]
-                current = Decimal(str(close.iloc[-1]))
+            sleeve = portfolio.equity * self.allocation / len(series)
+            for symbol, close in series.items():
                 held = positions.get(symbol, ZERO)
-                if self.name == "buy_hold":
-                    active = True
-                elif self.name == "momentum":
-                    active = len(close) > self.lookback and current > Decimal(
-                        str(close.iloc[-self.lookback - 1])
-                    )
-                elif self.name == "trend":
-                    active = (
-                        len(close) >= self.long_window
-                        and close.iloc[-self.lookback :].mean()
-                        > close.iloc[-self.long_window :].mean()
-                    )
-                else:
-                    if len(close) < self.lookback:
-                        active = False
-                    else:
-                        average = Decimal(str(close.iloc[-self.lookback :].mean()))
-                        active = (
-                            current < average
-                            if held
-                            else current < average * (1 - self.reversion_threshold)
-                        )
-                target = (
-                    (sleeve / current).quantize(Decimal("0.00000001"), rounding=ROUND_DOWN)
-                    if active
-                    else ZERO
+                active = signal_active(
+                    self.name,
+                    close,
+                    held,
+                    lookback=self.lookback,
+                    long_window=self.long_window,
+                    reversion_threshold=self.reversion_threshold,
                 )
+                target = target_quantity(sleeve, close) if active else ZERO
                 delta = target - held
                 if delta:
                     intents.append(Intent(symbol, Side.BUY if delta > 0 else Side.SELL, abs(delta)))
         return intents
+
+
+def closes_by_symbol(history: pd.DataFrame) -> dict[str, NDArray[np.float64]]:
+    """Each symbol's closes in history row order, keyed in sorted symbol order.
+
+    Factorizing once replaces a string comparison over the whole history per symbol.
+    """
+    codes, uniques = pd.factorize(history["symbol"])
+    values = history["close"].to_numpy(dtype=np.float64)
+    order = {str(symbol): code for code, symbol in enumerate(uniques)}
+    return {symbol: values[codes == order[symbol]] for symbol in sorted(order)}
+
+
+def signal_active(
+    name: BaselineName,
+    close: NDArray[np.float64],
+    held: Decimal,
+    *,
+    lookback: int,
+    long_window: int,
+    reversion_threshold: Decimal,
+) -> bool:
+    """The v1 signal rules, shared verbatim by later baseline versions."""
+    current = Decimal(str(close[-1]))
+    if name == "buy_hold":
+        return True
+    if name == "momentum":
+        return len(close) > lookback and current > Decimal(str(close[-lookback - 1]))
+    if name == "trend":
+        return bool(
+            len(close) >= long_window and close[-lookback:].mean() > close[-long_window:].mean()
+        )
+    if len(close) < lookback:
+        return False
+    average = Decimal(str(close[-lookback:].mean()))
+    return current < average if held else current < average * (1 - reversion_threshold)
+
+
+def target_quantity(sleeve: Decimal, close: NDArray[np.float64]) -> Decimal:
+    """Close-time units for a sleeve, truncated to eight fractional digits."""
+    with localcontext(CONTEXT):
+        return (sleeve / Decimal(str(close[-1]))).quantize(
+            Decimal("0.00000001"), rounding=ROUND_DOWN
+        )
 
 
 def baseline_suite() -> tuple[Baseline, ...]:

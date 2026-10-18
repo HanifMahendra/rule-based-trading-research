@@ -6,8 +6,8 @@ Last updated: 2026-10-18 (Asia/Jakarta)
 
 Post-audit remediation (owner-approved plan in `VISION.md` section 8), after verified Phase 5
 RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record), Step 1 (closed-candle guard on
-replaceable market calendars) and Step 2 (versioned, never-overwritten cache with manifest v2)
-are done.
+replaceable market calendars) Step 2 (versioned, never-overwritten cache with manifest v2) and Step 4 (backtest performance,
+6.0x faster with a byte-identical v1 report) are done.
 The target is now BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h (see `VISION.md`). The
 US-equity pipeline and cache are a frozen infrastructure regression testbed. Equity PIT-1 is
 cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
@@ -74,7 +74,7 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 - Ruff: passed.
 - Mypy strict mode: passed for 29 source files.
-- Pytest: 139 passed; total measured coverage 93%; governance 100%, cache 98% (the POSIX
+- Pytest: 144 passed; total measured coverage 93%; governance 100%, cache 98% (the POSIX
   hard-link branch cannot run on Windows).
 - Closed-candle guard: XNYS sessions/early closes, 24/7, FX and metals weekly schedules,
   DST-aware day boundaries and an in-progress-session ingestion regression test pass.
@@ -122,8 +122,8 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
   protocol. 2025+ was inspected in Phase 4 and is not an untouched holdout.
 - Same-session exchange-calendar gaps, survivorship bias and unmodeled intraday liquidity
   prevent interpreting these results as executable historical performance.
-- The immutable ledger scans its fill history for identity/quantity checks. Full multi-year
-  comparisons take minutes; this simple research design is not a high-throughput broker ledger.
+- The immutable ledger now uses a cached fill index; the full four-baseline comparison takes
+  about 19 s. This research ledger is still not a high-throughput broker ledger.
 
 ## Next planned milestone
 

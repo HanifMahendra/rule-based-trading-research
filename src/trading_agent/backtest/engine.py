@@ -6,6 +6,7 @@ import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from itertools import pairwise
 from typing import Literal, Protocol
 
 import pandas as pd
@@ -143,12 +144,19 @@ def run_backtest(
     outcomes: list[OrderOutcome] = []
     snapshots: list[Snapshot] = []
     sequence = 0
-    for timestamp, day in bars.groupby("timestamp", sort=True):
-        session = pd.Timestamp(str(timestamp)).date()
+    # bars is sorted by (timestamp, symbol), so each session is one contiguous row block and
+    # each prefix is the history so far. Prices convert once, from the same float64 values.
+    symbols = [str(value) for value in bars["symbol"]]
+    open_prices = [Decimal(str(value)) for value in bars["open"].to_numpy()]
+    close_prices = [Decimal(str(value)) for value in bars["close"].to_numpy()]
+    labels = bars["timestamp"]
+    boundaries = [*labels.index[labels.ne(labels.shift())], len(bars)]
+    for begin, observed in pairwise(boundaries):
+        session = pd.Timestamp(str(labels.iloc[begin])).date()
         open_event = Event(session, Phase.OPEN)
         close_event = Event(session, Phase.CLOSE)
-        opens = {str(row.symbol): Decimal(str(row.open)) for row in day.itertuples()}
-        closes = {str(row.symbol): Decimal(str(row.close)) for row in day.itertuples()}
+        opens = dict(zip(symbols[begin:observed], open_prices[begin:observed], strict=True))
+        closes = dict(zip(symbols[begin:observed], close_prices[begin:observed], strict=True))
         # Stable sorting preserves submission sequence within each side.
         for order in sorted(pending, key=lambda item: item.side == Side.BUY):
             fill = costs.fill(order, session, opens[order.symbol])
@@ -165,7 +173,7 @@ def run_backtest(
         snapshots.append(closing)
         # Copy protects the engine data from ordinary callback mutation. Extra input
         # columns were dropped by prepare_bars, so precomputed labels cannot leak here.
-        history = bars.loc[bars["timestamp"] <= timestamp].copy(deep=True)
+        history = bars.iloc[:observed].copy(deep=True)
         for intent in strategy(history, closing):
             if intent.symbol not in opens:
                 raise ValueError("Strategy requested a symbol outside the panel")

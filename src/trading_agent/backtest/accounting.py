@@ -147,6 +147,39 @@ class RejectedFill(ValueError):
     """Valid request that cannot be funded or exceeds long holdings."""
 
 
+class _FillIndex:
+    """Append-only fill lookups for one linear ledger lineage.
+
+    It is a cache, not ledger state: it is never a dataclass field, so equality, reports and
+    `asdict` are unchanged. Only the lineage tip (index count == its fill count) may use or
+    extend it. Any other ledger rebuilds its own index from its fills, so branching stays exact.
+    """
+
+    __slots__ = ("count", "fill_position", "filled", "first_order_position")
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.fill_position: dict[str, int] = {}
+        self.first_order_position: dict[str, int] = {}
+        self.filled: dict[str, Decimal] = {}
+
+    @classmethod
+    def build(cls, fills: tuple[Fill, ...]) -> _FillIndex:
+        index = cls()
+        for fill in fills:
+            index.append(fill)
+        return index
+
+    def append(self, fill: Fill) -> None:
+        order_id = fill.order.id
+        self.fill_position[fill.id] = self.count
+        self.first_order_position.setdefault(order_id, self.count)
+        with localcontext(CONTEXT):
+            # Same left-to-right summation order as summing the fill history directly.
+            self.filled[order_id] = self.filled.get(order_id, ZERO) + fill.quantity
+        self.count += 1
+
+
 @dataclass(frozen=True)
 class Ledger:
     initial_cash: Decimal
@@ -184,21 +217,44 @@ class Ledger:
                 self.initial_cash + self.realized,
             )
 
+    def _index(self) -> _FillIndex:
+        index: _FillIndex | None = self.__dict__.get("_fill_index")
+        if index is None or index.count != len(self.fills):
+            index = _FillIndex.build(self.fills)
+            object.__setattr__(self, "_fill_index", index)
+        return index
+
+    def _share_index(self, other: Ledger) -> Ledger:
+        index = self.__dict__.get("_fill_index")
+        if index is not None:
+            object.__setattr__(other, "_fill_index", index)
+        return other
+
     def apply(self, fill: Fill) -> Ledger:
         """Apply one incremental fill atomically, or return self on exact replay."""
         self.validate()
-        for previous in self.fills:
-            if previous.id == fill.id:
-                if previous != fill:
-                    raise ValueError("Conflicting fill ID")
-                return self
-            if previous.order.id == fill.order.id and previous.order != fill.order:
-                raise ValueError("Conflicting order ID")
+        index = self._index()
+        # Equivalent to scanning the history in order: all stored fills of one order ID carry
+        # identical orders, so the first conflicting order is at its first position, and a
+        # fill-ID match at or before that position is examined first.
+        position = index.fill_position.get(fill.id)
+        order_position = index.first_order_position.get(fill.order.id)
+        order_conflict = (
+            order_position is not None and self.fills[order_position].order != fill.order
+        )
+        if position is not None and (
+            not order_conflict or (order_position is not None and position <= order_position)
+        ):
+            if self.fills[position] != fill:
+                raise ValueError("Conflicting fill ID")
+            return self
+        if order_conflict:
+            raise ValueError("Conflicting order ID")
         event = Event(fill.session, Phase.OPEN)
         if self.last_event is not None and event < self.last_event:
             raise ValueError("Out-of-order fill")
         with localcontext(CONTEXT):
-            filled = sum((f.quantity for f in self.fills if f.order.id == fill.order.id), ZERO)
+            filled = index.filled.get(fill.order.id, ZERO)
             if filled + fill.quantity > fill.order.quantity:
                 raise ValueError("Cumulative fills exceed order quantity")
             positions = {p.symbol: p for p in self.positions}
@@ -247,6 +303,8 @@ class Ledger:
                 last_event=event,
             )
             result.validate()
+            index.append(fill)  # self is no longer the tip; it rebuilds if reused.
+            object.__setattr__(result, "_fill_index", index)
             return result
 
     def mark(self, event: Event, prices: Mapping[str, Decimal]) -> tuple[Ledger, Snapshot]:
@@ -278,4 +336,4 @@ class Ledger:
                 self.fees,
                 self.slippage,
             )
-            return replace(self, last_event=event, peak=peak), snapshot
+            return self._share_index(replace(self, last_event=event, peak=peak)), snapshot
