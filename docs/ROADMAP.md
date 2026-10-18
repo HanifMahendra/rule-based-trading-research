@@ -6,7 +6,8 @@ and state/decision documentation. Commit locally in small verified steps. Push t
 origin only with the owner's explicit permission. Stop at every owner-defined checkpoint, and
 escalate credentials, material scope decisions, paid services and prescribed reviews.
 
-Phases 6–17 below are the pre-2026-10-18 plan and are pending revision in the Step 8 design
+Phases 6–17 below are the pre-2026-10-18 plan. The proposed replacement is in
+`DESIGN_STEP8.md` section 8 (awaiting owner approval); it was drafted in the Step 8 design
 document to match `VISION.md` (concept detectors, crypto/FX/gold instruments, drift-triggered
 retraining, owner approval records).
 
