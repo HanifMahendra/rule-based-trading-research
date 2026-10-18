@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 from trading_agent.backtest.accounting import Phase
 from trading_agent.backtest.engine import BacktestResult
@@ -32,11 +33,8 @@ class Metrics:
     disposal_count: int
 
 
-def evaluate(result: BacktestResult, periods_per_year: int = 252) -> Metrics:
-    if isinstance(periods_per_year, bool) or not isinstance(periods_per_year, int):
-        raise ValueError("Annualization requires an integer")
-    if periods_per_year <= 0:
-        raise ValueError("Annualization must be positive")
+def close_equity(result: BacktestResult) -> NDArray[np.float64]:
+    """Initial cash followed by every CLOSE snapshot's equity."""
     closes = [float(s.equity) for s in result.snapshots if s.event.phase == Phase.CLOSE]
     if not closes:
         raise ValueError("No closing valuations")
@@ -45,10 +43,29 @@ def evaluate(result: BacktestResult, periods_per_year: int = 252) -> Metrics:
         raise ValueError("Invalid equity path for daily returns")
     if ((equity[:-1] == 0) & (equity[1:] != 0)).any():
         raise ValueError("Equity cannot recover from zero without external cash flows")
+    return equity
+
+
+def _returns(equity: NDArray[np.float64]) -> NDArray[np.float64]:
     # After complete loss, an absorbing 0 -> 0 session contributes zero return.
-    returns = (
-        np.divide(equity[1:], equity[:-1], out=np.ones(len(closes)), where=equity[:-1] != 0) - 1
+    return (
+        np.divide(equity[1:], equity[:-1], out=np.ones(len(equity) - 1), where=equity[:-1] != 0)
+        - 1
     )
+
+
+def close_returns(result: BacktestResult) -> NDArray[np.float64]:
+    """Close-to-close returns used by every Sharpe-type metric."""
+    return _returns(close_equity(result))
+
+
+def evaluate(result: BacktestResult, periods_per_year: int = 252) -> Metrics:
+    if isinstance(periods_per_year, bool) or not isinstance(periods_per_year, int):
+        raise ValueError("Annualization requires an integer")
+    if periods_per_year <= 0:
+        raise ValueError("Annualization must be positive")
+    equity = close_equity(result)
+    returns = _returns(equity)
     periods = len(returns)
     average = float(returns.mean())
     volatility = float(returns.std(ddof=1)) if periods > 1 else None

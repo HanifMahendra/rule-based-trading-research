@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -9,6 +10,7 @@ import pandas as pd
 from structlog.stdlib import BoundLogger
 
 from trading_agent.backtest.accounting import Costs
+from trading_agent.backtest.comparison import compare_suite_v2
 from trading_agent.backtest.report import compare_baselines, write_report
 from trading_agent.config import get_settings
 from trading_agent.governance import DataUse, require_data_use
@@ -48,6 +50,14 @@ def build_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--commission-bps", type=Decimal, default=Decimal("1"))
     backtest.add_argument("--slippage-bps", type=Decimal, default=Decimal("5"))
     backtest.add_argument("--fixed-fee", type=Decimal, default=Decimal("0"))
+    backtest.add_argument("--suite", choices=("v1", "v2"), default="v1")
+    backtest.add_argument("--seeds", type=int, default=200, help="v2 random-entry seeds")
+    backtest.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    backtest.add_argument("--hold-symbol", default="SPY", help="v2 single-asset hold benchmark")
+    backtest.add_argument(
+        "--experiment-log", type=Path, default=Path("artifacts/experiments/log.jsonl")
+    )
+    backtest.add_argument("--no-audit", action="store_true", help="v2: omit full audits")
     research = subparsers.add_parser("ml-research", help="Train the fixed research-only ML suite")
     research.add_argument("--cache-dir", type=Path, required=True)
     research.add_argument("--output-dir", type=Path, required=True)
@@ -99,18 +109,31 @@ def main() -> None:
         if not paths:
             raise ValueError("No checksummed cache files in the requested directory")
         frame = pd.concat([read_cache(path) for path in paths], ignore_index=True)
-        report = compare_baselines(
-            frame,
-            initial_cash=args.initial_cash,
-            costs=Costs(args.commission_bps, args.slippage_bps, args.fixed_fee),
-            price_mode=args.price_mode,
-        )
+        costs = Costs(args.commission_bps, args.slippage_bps, args.fixed_fee)
+        if args.suite == "v1":
+            report = compare_baselines(
+                frame, initial_cash=args.initial_cash, costs=costs, price_mode=args.price_mode
+            )
+        else:
+            report = compare_suite_v2(
+                frame,
+                initial_cash=args.initial_cash,
+                costs=costs,
+                price_mode=args.price_mode,
+                seeds=args.seeds,
+                hold_symbol=args.hold_symbol,
+                workers=args.workers,
+                include_audit=not args.no_audit,
+                experiment_log=args.experiment_log,
+                progress=lambda step: logger.info("research_backtest_progress", step=step),
+            )
         write_report(report, args.output)
         logger.info(
             "research_backtest_completed",
             output=str(args.output),
+            suite=args.suite,
             production_validation_eligible=False,
-            strategies=4,
+            strategies=len(report["runs"]),  # type: ignore[arg-type]
         )
     elif args.command == "ingest":
         provider = YahooChartProvider() if args.provider == "yahoo" else StooqProvider()

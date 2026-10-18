@@ -45,3 +45,54 @@ def test_cli_writes_audited_comparison_and_refuses_overwrite(
     assert len(json.loads(output.read_text())["runs"]) == 4
     with pytest.raises(FileExistsError):
         main()
+
+
+def test_cli_suite_v2_writes_distributions_and_experiment_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dates = pd.bdate_range("2024-01-02", periods=60, tz="UTC")
+    for offset, symbol in enumerate(("AAA", "SPY")):
+        close = [100 + offset + (i % 7) for i in range(60)]
+        raw = pd.DataFrame(
+            {
+                "timestamp": dates,
+                "open": close,
+                "high": close,
+                "low": close,
+                "close": close,
+                "volume": 100,
+            }
+        )
+        data_path, _ = write_cache(
+            normalize_and_validate(
+                raw, symbol=symbol, source="test", adjustment_status=AdjustmentStatus.ADJUSTED
+            ),
+            tmp_path,
+        )
+    output, log = tmp_path / "v2.json", tmp_path / "log.jsonl"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "sia",
+            "backtest",
+            "--cache-dir",
+            str(data_path.parent),
+            "--output",
+            str(output),
+            "--price-mode",
+            "synthetic_adjusted",
+            "--suite",
+            "v2",
+            "--seeds",
+            "2",
+            "--workers",
+            "1",
+            "--no-audit",
+            "--experiment-log",
+            str(log),
+        ],
+    )
+    main()
+    report = json.loads(output.read_text())
+    assert report["suite"] == "baselines-v2" and len(report["runs"]) == 9
+    assert len(log.read_text().splitlines()) == 9
