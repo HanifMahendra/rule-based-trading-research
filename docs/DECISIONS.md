@@ -1,5 +1,35 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Owner vision pivot, model-agnostic agent rules and push policy
+
+**Context:** A new implementing agent audited the repository (`AUDIT.md`). The owner then
+redefined the project's target and working rules and approved an ordered remediation plan.
+
+**Chosen approach:** Record the owner's direction in `VISION.md` as the primary reference:
+explainable SMC/ICT concept detectors feeding ML, then an ablation-gated chart CNN, on
+BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h with daily context. US equities become a
+frozen infrastructure regression testbed. Equity PIT-1 is cancelled and replaced by a Step 8
+design document. `AGENTS.md` becomes the model-agnostic rule source; `CLAUDE.md` imports it.
+References to "Astra" (the previous ChatGPT model) are neutralized: model-specific
+instructions become neutral, and governance roles keep their rules under the names
+"reviewer" and "owner approval". `RULES.md` gains challenger-only retraining, recorded owner
+approvals, the random-entry edge gate before adaptive work, closed-candle-only features and
+aggregated USD exposure.
+
+**Supersedes:** the 2026-09-05 "Private milestone remote" policy of pushing after phase
+acceptance. Commits are now local and small, one per step; pushing requires the owner's
+explicit permission. The roadmap's "continue automatically" clause is replaced by owner checkpoints.
+
+**Alternatives considered:** Keep the equity target and PIT-1; keep model-named review roles;
+maintain separate, divergent rule files per agent.
+
+**Reason:** One rule source avoids divergence between agents. Neutral roles preserve the
+review requirements independently of which model is used.
+
+**Consequences:** Existing equity results, caches and v1 strategies remain unchanged.
+Phases 6–17 await revision in the Step 8 design. TTrades definitions await the owner's Pine
+Script; detector definitions will be marked CONFIRMED or ASSUMPTION.
+
 ## 2026-09-07 — Explicit research-only Phase 5 and mandatory provenance remediation
 
 **Context:** The operator approved Phase 5 on the existing retrospectively adjusted cache,

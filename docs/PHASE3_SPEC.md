@@ -1,9 +1,9 @@
 # Phase 3 accounting and execution specification
 
 Status: design reviewed before implementation, 2026-09-06 (Asia/Jakarta).
-Review: prescribed Astra-level accounting/execution review performed in this session;
-this is an internal design and second-pass implementation audit, not an independent
-external review or approval for live trading.
+Review: prescribed reviewer-level accounting/execution review performed by the implementing
+agent during Phase 3; this is an internal design and second-pass implementation audit, not
+an independent external review or approval for live trading.
 
 ## Scope and data eligibility
 

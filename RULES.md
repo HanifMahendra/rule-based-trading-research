@@ -18,6 +18,19 @@
     live decision workflow must call `governance.require_data_use` before side effects.
     Missing evidence or anything short of verified POINT_IN_TIME_CERTIFIED lineage fails
     closed. A metadata flag, high score, or research approval is not certification.
-14. PIT-1 provenance remediation and a working trusted certificate verifier are required
-    before any production-valid ML evaluation. Research models remain research artifacts;
-    human promotion and independent risk gates are still required after certification.
+14. The data-foundation milestone defined by the Step 8 design (which replaces the cancelled
+    equity PIT-1) and a working trusted certificate verifier are required before any
+    production-valid ML evaluation. Research models remain research artifacts; human
+    promotion and independent risk gates are still required after certification.
+15. Retraining, drift-triggered or scheduled, only produces a CHALLENGER. It never replaces
+    a live or paper model.
+16. A model version may trade only with a recorded owner approval naming the model version,
+    data hash, date and the comparison report against the champion. Before approval it must
+    pass the out-of-sample edge gate, report a Deflated Sharpe Ratio, and pass a paper-trading
+    period. Real money then starts small.
+17. No adaptive mechanism (Phase 6+) is built until at least one strategy beats the
+    random-entry distribution out of sample (walk-forward, above the 95th percentile) on a
+    target instrument. Until then the focus is signal research.
+18. Only closed candles may enter features. Live kline/tick handling must ignore bars that
+    are not final.
+19. The risk engine must compute aggregated USD exposure across all instruments.

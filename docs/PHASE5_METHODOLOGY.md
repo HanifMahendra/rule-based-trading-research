@@ -91,7 +91,7 @@ Artifacts, predictions, caches and virtual environments remain excluded from Git
 
 The predeclared contract above was inspected before fitting, followed by an explicit
 implementation second pass. This is an internal engineering review, not an independent
-external Astra audit or a provenance certificate. Tests establish:
+external reviewer audit or a provenance certificate. Tests establish:
 
 - all nine protected purposes fail before model fitting or artifact-directory creation;
 - forged certification metadata and attempts to upgrade research wrappers fail;

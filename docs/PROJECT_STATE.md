@@ -1,12 +1,14 @@
 # Project State
 
-Last updated: 2026-09-07 (Asia/Jakarta)
+Last updated: 2026-10-18 (Asia/Jakarta)
 
 ## Current phase
 
-Phase 5 — Supervised ML (verified RESEARCH_ONLY engineering).
-The operator explicitly resolved the adjusted-cache scope gate on 2026-09-07.
-Production-valid ML evaluation remains blocked by mandatory provenance milestone PIT-1.
+Post-audit remediation (owner-approved plan in `VISION.md` section 8), after verified Phase 5
+RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record) is done.
+The target is now BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h (see `VISION.md`). The
+US-equity pipeline and cache are a frozen infrastructure regression testbed. Equity PIT-1 is
+cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
 
 ## Repository and remote
 
@@ -14,8 +16,9 @@ Production-valid ML evaluation remains blocked by mandatory provenance milestone
 - Parent repository: unrelated and intentionally untouched.
 - Remote: `origin` -> private GitHub repository
   `HanifMahendra/SelfImprovingAiTradingAgent`.
-- Milestone policy: commit and push only verified phase boundaries; never include secrets,
-  local databases, caches, environments, logs, or model binaries.
+- Milestone policy: commit locally in small verified steps; push only with the owner's
+  explicit permission; never include secrets, local databases, caches, raw market data,
+  environments, logs, or model binaries.
 
 ## Completed milestones
 
@@ -118,31 +121,24 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 ## Next planned milestone
 
-PIT-1 — immutable raw-source snapshots, provider/retrieval metadata, adjustment/action
-provenance, content-addressed versions, event vs known-at semantics, reproducible as-of
-construction, historical universe coverage and a trusted independently audited verifier.
-This milestone precedes any production-valid ML evaluation; current cache remains research
-input. No provider, paid service or certification success path has been silently selected.
-
-Phase 6 remains the next functional phase. Its original point-in-time/OOS acceptance
-cannot be claimed on this cache. The operator's explicit exception names Phase 5; extending
-it to research-only regime detection is a scope decision, not implied production permission.
+Steps 1, 2, 4 and 3 of the approved plan, in that order: closed-candle calendar guard,
+versioned no-overwrite cache, backtest performance with v1 equivalence, then baselines v2 with
+the random-entry distribution. Owner checkpoint after step 3. Step 8 (design only) replaces
+PIT-1 and the old Phase 6 plan.
 
 ## Decisions requiring user input
 
-- A local PostgreSQL password/database is needed only when database integration testing begins.
-- Phase 5 scope is resolved and its research engineering is complete; no approval is pending
-  for that work. Before Phase 6, resolve whether the same research-only exception extends
-  to regime detection or prioritize the PIT-1 data-foundation expansion. No current data
-  can satisfy the original provenance-valid Phase 6 acceptance criteria.
+- PostgreSQL stays dormant until the owner decides otherwise.
+- The "Deflated Sharpe Ratio > 0" threshold convention (see `VISION.md` open questions).
+- TTrades concept definitions (the owner's Pine Script files) before detector work.
 
-## Astra review recommendations
+## Required reviewer checkpoints
 
-Phase 3 accounting/execution review completed in-session, including a second pass and
-adversarial tests. This is not an independent external review or live approval.
+Phase 3 accounting/execution review was completed internally by the implementing agent,
+including a second pass and adversarial tests. This is not an independent external review or live approval.
 Future required reviews include temporal ML evaluation, RL environment/reward semantics,
 operational execution idempotency, self-improvement promotion, and the pre-live audit.
 Phase 5's resolved scope and internal temporal/eligibility second pass are recorded in
 `PHASE5_ENTRY_REVIEW.md` and `PHASE5_METHODOLOGY.md`. This is not an independent external
-Astra audit or provenance certification. PIT-1 requires independent as-of reconstruction
+reviewer audit or provenance certification. PIT-1 requires independent as-of reconstruction
 review before production-valid evaluation; no research score removes that requirement.
