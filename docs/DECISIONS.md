@@ -1,5 +1,30 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Versioned, never-overwritten cache with manifest v2 (Step 2)
+
+**Context:** Audit findings C-1/D-1: `write_cache` silently replaced files on re-ingestion,
+so documented input hashes were reproducible only by manual discipline, and provider
+corporate-action events were discarded (A-2). The owner approved manifest v2 and versioned
+caches on 2026-10-18, provided the existing files stay untouched.
+
+**Chosen approach:** Each ingestion run creates a new snapshot directory named by its UTC
+request time (`mkdir` without `exist_ok`). Files are published exclusively: a completed
+temporary file is renamed (Windows) or hard-linked (POSIX) into place, which fails rather than
+replaces. Manifest v2 adds retrieval time, request, timeframe, verbatim provider events,
+closed-bar guard details and an explicit research tier, and it is serialized before any file
+is written. The v1 writer remains for fixtures but now refuses to overwrite. Readers accept
+v1 (legacy default tier) and v2 (tier required); any other version fails closed.
+`.gitignore` now excludes all of `data/`.
+
+**Alternatives considered:** Content-addressed file names in one directory (breaks the
+existing `--cache-dir` glob readers); `--replace` flags; a database-backed store (PostgreSQL
+stays dormant by owner decision).
+
+**Consequences:** Snapshot directories can be passed directly to `backtest` and
+`ml-research`. A failed multi-symbol run leaves a partial snapshot, which still verifies per
+file, and it must not be mistaken for a complete universe. Raw provider HTTP responses are
+not yet stored; the Step 8 design decides raw-response retention for the new sources.
+
 ## 2026-10-18 — Closed-candle guard on replaceable market calendars (Step 1)
 
 **Context:** Audit finding A-3: `sia ingest` defaults to today's local date, so a run during

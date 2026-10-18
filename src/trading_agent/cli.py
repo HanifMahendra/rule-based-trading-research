@@ -13,7 +13,7 @@ from trading_agent.backtest.report import compare_baselines, write_report
 from trading_agent.config import get_settings
 from trading_agent.governance import DataUse, require_data_use
 from trading_agent.logging import configure_logging, get_logger
-from trading_agent.market_data.cache import read_cache
+from trading_agent.market_data.cache import create_snapshot, read_cache
 from trading_agent.market_data.calendars import CALENDAR_CHOICES, calendar_by_name
 from trading_agent.market_data.models import AdjustmentStatus, NormalizedMarketData
 from trading_agent.market_data.providers import StooqProvider, YahooChartProvider
@@ -117,32 +117,31 @@ def main() -> None:
         start = args.start or settings.market_data_start
         symbols = args.symbols or list(settings.market_data_universe)
         calendar = calendar_by_name(args.calendar)
+        now = datetime.now(UTC)
+        snapshot = create_snapshot(settings.data_dir, provider.name, now)
         for symbol in symbols:
             result = ingest_from_provider(
-                provider,
-                symbol,
-                start,
-                args.end,
-                settings.data_dir,
-                calendar=calendar,
-                now=datetime.now(UTC),
+                provider, symbol, start, args.end, snapshot, calendar=calendar, now=now
             )
-            _log_ingested(logger, result)
+            _log_ingested(logger, result, snapshot)
     elif args.command == "ingest-csv":
+        now = datetime.now(UTC)
+        snapshot = create_snapshot(settings.data_dir, "local_csv", now)
         result = ingest_csv(
             args.path,
             args.symbol,
-            settings.data_dir,
+            snapshot,
             args.adjustment_status,
             calendar=calendar_by_name(args.calendar),
-            now=datetime.now(UTC),
+            now=now,
         )
-        _log_ingested(logger, result)
+        _log_ingested(logger, result, snapshot)
 
 
-def _log_ingested(logger: BoundLogger, result: NormalizedMarketData) -> None:
+def _log_ingested(logger: BoundLogger, result: NormalizedMarketData, snapshot: Path) -> None:
     logger.info(
         "market_data_ingested",
+        snapshot=str(snapshot),
         symbol=result.report.symbol,
         rows=result.report.output_rows,
         gaps=len(result.report.missing_weekdays),

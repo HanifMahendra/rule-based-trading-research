@@ -45,7 +45,10 @@ Download the configured universe through the credential-free Yahoo chart adapter
 .venv/Scripts/sia ingest --start 2018-01-01
 ```
 
-The in-progress session is never cached: bars whose close has not passed on the selected
+Each run writes a new, never-overwritten snapshot under
+`data/cache/daily/<provider>/snapshots/<retrieved_at>/` (manifest v2 with retrieval time, request
+range and raw provider events). Existing caches, including the legacy v1 files, are never
+replaced. The in-progress session is never cached: bars whose close has not passed on the selected
 `--calendar` (`xnys` default; `crypto`, `fx`, `metals`) are dropped and logged.
 
 Or ingest a user-supplied CSV without network access:

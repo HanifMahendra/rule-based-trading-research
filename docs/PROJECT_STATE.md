@@ -5,8 +5,9 @@ Last updated: 2026-10-18 (Asia/Jakarta)
 ## Current phase
 
 Post-audit remediation (owner-approved plan in `VISION.md` section 8), after verified Phase 5
-RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record) and Step 1 (closed-candle guard
-on replaceable market calendars) are done.
+RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record), Step 1 (closed-candle guard on
+replaceable market calendars) and Step 2 (versioned, never-overwritten cache with manifest v2)
+are done.
 The target is now BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h (see `VISION.md`). The
 US-equity pipeline and cache are a frozen infrastructure regression testbed. Equity PIT-1 is
 cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
@@ -45,7 +46,8 @@ cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
 ## Implemented architecture
 
 ```text
-Yahoo/Stooq/local CSV -> normalizer/validator -> checksummed local cache
+Yahoo/Stooq/local CSV -> normalizer/validator -> closed-candle guard (market calendars)
+  -> new never-overwritten v2 snapshot (legacy v1 cache read-only)
                                              -> point-in-time feature engine
 PostgreSQL schema <- Alembic migrations (operational persistence foundation)
 Validated adjusted OHLCV -> causal strategy callback -> fixed-quantity next-open orders
@@ -72,7 +74,8 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 - Ruff: passed.
 - Mypy strict mode: passed for 29 source files.
-- Pytest: 131 passed; total measured coverage 93%; governance and cache 100%.
+- Pytest: 139 passed; total measured coverage 93%; governance 100%, cache 98% (the POSIX
+  hard-link branch cannot run on Windows).
 - Closed-candle guard: XNYS sessions/early closes, 24/7, FX and metals weekly schedules,
   DST-aware day boundaries and an in-progress-session ingestion regression test pass.
 - Phase 3: hand-calculated partial/full exits, costs, gap rejection, duplicate and conflicting

@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from trading_agent.market_data.cache import create_snapshot, read_cache, read_manifest
 from trading_agent.market_data.calendars import (
     ContinuousCalendar,
     DayBoundary,
@@ -163,17 +164,23 @@ class PartialSessionProvider:
 
 
 def test_ingestion_never_caches_an_unclosed_session(tmp_path: Path) -> None:
+    now = ny(2026, 9, 4, 11).to_pydatetime()
+    snapshot = create_snapshot(tmp_path, "fixture", now)
     result = ingest_from_provider(
         PartialSessionProvider(),
         "SPY",
         date(2026, 9, 1),
         date(2026, 9, 4),
-        tmp_path,
+        snapshot,
         calendar=ExchangeCalendar(),
-        now=ny(2026, 9, 4, 11).to_pydatetime(),
+        now=now,
     )
     assert result.frame["timestamp"].tolist() == [pd.Timestamp("2026-09-03", tz="UTC")]
     assert result.dropped_unclosed == (pd.Timestamp("2026-09-04", tz="UTC"),)
+    cached = read_cache(snapshot / "SPY.csv.gz")
+    assert cached["timestamp"].tolist() == [pd.Timestamp("2026-09-03", tz="UTC")]
+    guard = read_manifest(snapshot / "SPY.csv.gz")["closed_bar_guard"]
+    assert guard == {"calendar": "exchange:XNYS", "dropped_unclosed": ["2026-09-04T00:00:00+00:00"]}
 
 
 def test_calendar_registry_names_every_asset_class() -> None:
@@ -209,5 +216,8 @@ def test_cli_ingest_csv_applies_the_guard(
          "--calendar", "crypto"],
     )
     main()
-    cached = pd.read_csv(tmp_path / "data/cache/daily/local_csv/BTCUSDT.csv.gz")
-    assert cached["timestamp"].tolist() == ["2026-09-03 00:00:00+00:00"]
+    snapshot = tmp_path / "data/cache/daily/local_csv/snapshots/20260904T120000000000Z"
+    cached = read_cache(snapshot / "BTCUSDT.csv.gz")
+    assert cached["timestamp"].tolist() == [pd.Timestamp("2026-09-03", tz="UTC")]
+    request = read_manifest(snapshot / "BTCUSDT.csv.gz")["request"]
+    assert request["path"] == "btc.csv" and len(request["sha256"]) == 64
