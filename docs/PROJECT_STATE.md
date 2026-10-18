@@ -5,7 +5,8 @@ Last updated: 2026-10-18 (Asia/Jakarta)
 ## Current phase
 
 Post-audit remediation (owner-approved plan in `VISION.md` section 8), after verified Phase 5
-RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record) is done.
+RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record) and Step 1 (closed-candle guard
+on replaceable market calendars) are done.
 The target is now BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h (see `VISION.md`). The
 US-equity pipeline and cache are a frozen infrastructure regression testbed. Equity PIT-1 is
 cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
@@ -70,8 +71,10 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 ## Test status
 
 - Ruff: passed.
-- Mypy strict mode: passed for 28 source files.
-- Pytest: 119 passed; total measured coverage 91%; governance and cache 100%.
+- Mypy strict mode: passed for 29 source files.
+- Pytest: 131 passed; total measured coverage 93%; governance and cache 100%.
+- Closed-candle guard: XNYS sessions/early closes, 24/7, FX and metals weekly schedules,
+  DST-aware day boundaries and an in-progress-session ingestion regression test pass.
 - Phase 3: hand-calculated partial/full exits, costs, gap rejection, duplicate and conflicting
   fills, temporal mutation, missing marks/panels, seeded 250-transition conservation/replay,
   independent return/volatility/Sharpe/Sortino/turnover/drawdown oracles all pass.
@@ -102,7 +105,7 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 - Free public adapters have no availability SLA. Stooq currently returns a browser
   challenge; Yahoo chart JSON is the working default and local CSV is the fallback.
-- Gap detection uses weekdays, not an exchange calendar, so holidays can be reported.
+- Gap detection still uses weekdays, not the new market calendars, so holidays can be reported.
 - Database migration has not been exercised against a user-configured PostgreSQL database.
 - Prescribed Phase 3 internal review completed; see `PHASE3_SPEC.md`. Operational broker
   concurrency, persistence and restart recovery remain unimplemented.

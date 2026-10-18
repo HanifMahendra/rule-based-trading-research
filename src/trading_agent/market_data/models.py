@@ -27,3 +27,5 @@ class ValidationReport:
 class NormalizedMarketData:
     frame: pd.DataFrame
     report: ValidationReport
+    # Labels removed by the closed-candle guard because their close had not passed yet.
+    dropped_unclosed: tuple[pd.Timestamp, ...] = ()

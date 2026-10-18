@@ -45,6 +45,9 @@ Download the configured universe through the credential-free Yahoo chart adapter
 .venv/Scripts/sia ingest --start 2018-01-01
 ```
 
+The in-progress session is never cached: bars whose close has not passed on the selected
+`--calendar` (`xnys` default; `crypto`, `fx`, `metals`) are dropped and logged.
+
 Or ingest a user-supplied CSV without network access:
 
 ```powershell

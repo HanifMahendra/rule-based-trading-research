@@ -1,5 +1,28 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Closed-candle guard on replaceable market calendars (Step 1)
+
+**Context:** Audit finding A-3: `sia ingest` defaults to today's local date, so a run during
+the US session (about 20:30-04:00 WIB) could cache Yahoo's in-progress bar as if it had closed.
+The owner approved `exchange_calendars` and a per-asset-class calendar interface.
+
+**Chosen approach:** A `MarketCalendar` protocol (`is_open`, `daily_close`) with
+implementations for exchange sessions (`exchange_calendars`, XNYS default), crypto 24/7,
+FX 24/5 and metals, each with an explicit `DayBoundary`. `drop_unclosed_bars` removes bars
+whose close is after an injected, timezone-aware `now`, only as a trailing suffix, and fails if
+nothing remains. Ingestion requires `calendar` and `now` keyword arguments, so no caller can
+skip the guard. Intraday closes are `open + duration` (never early). The removed labels travel
+on `NormalizedMarketData.dropped_unclosed`, and the v1 manifest format is unchanged.
+
+**Alternatives considered:** `pandas_market_calendars` (wraps `exchange_calendars`); a
+fixed 16:00 New York cutoff; rejecting the whole download instead of dropping the suffix.
+
+**Consequences:** FX/metals holiday closures and broker-specific sessions are unmodeled
+assumptions to revisit in the Step 8 design. Unknown or holiday labels on an exchange
+calendar fail closed. The existing cache was not re-ingested and is unchanged.
+
+**Verification:** 131 tests (12 new), ruff, strict mypy (29 files); coverage 93%.
+
 ## 2026-10-18 — Owner vision pivot, model-agnostic agent rules and push policy
 
 **Context:** A new implementing agent audited the repository (`AUDIT.md`). The owner then

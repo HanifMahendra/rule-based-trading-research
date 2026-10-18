@@ -23,6 +23,7 @@ dependencies = [
   "xgboost>=3.4,<4",
   "joblib>=1.6,<2",
   "threadpoolctl>=3.6,<4",
+  "exchange-calendars>=4.13,<5",
 ]
 
 [project.optional-dependencies]

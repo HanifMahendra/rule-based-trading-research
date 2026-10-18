@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
+from structlog.stdlib import BoundLogger
 
 from trading_agent.backtest.accounting import Costs
 from trading_agent.backtest.report import compare_baselines, write_report
@@ -13,7 +14,8 @@ from trading_agent.config import get_settings
 from trading_agent.governance import DataUse, require_data_use
 from trading_agent.logging import configure_logging, get_logger
 from trading_agent.market_data.cache import read_cache
-from trading_agent.market_data.models import AdjustmentStatus
+from trading_agent.market_data.calendars import CALENDAR_CHOICES, calendar_by_name
+from trading_agent.market_data.models import AdjustmentStatus, NormalizedMarketData
 from trading_agent.market_data.providers import StooqProvider, YahooChartProvider
 from trading_agent.market_data.service import ingest_csv, ingest_from_provider
 
@@ -27,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--end", type=date.fromisoformat, default=date.today())
     ingest.add_argument("--symbols", nargs="+")
     ingest.add_argument("--provider", choices=("yahoo", "stooq"), default="yahoo")
+    ingest.add_argument("--calendar", choices=CALENDAR_CHOICES, default="xnys")
 
     local = subparsers.add_parser("ingest-csv", help="Normalize and cache a local CSV")
     local.add_argument("symbol")
@@ -34,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     local.add_argument(
         "--adjustment-status", type=AdjustmentStatus, choices=list(AdjustmentStatus), required=True
     )
+    local.add_argument("--calendar", choices=CALENDAR_CHOICES, default="xnys")
     backtest = subparsers.add_parser(
         "backtest", help="Compare offline synthetic research baselines"
     )
@@ -112,24 +116,39 @@ def main() -> None:
         provider = YahooChartProvider() if args.provider == "yahoo" else StooqProvider()
         start = args.start or settings.market_data_start
         symbols = args.symbols or list(settings.market_data_universe)
+        calendar = calendar_by_name(args.calendar)
         for symbol in symbols:
-            result = ingest_from_provider(provider, symbol, start, args.end, settings.data_dir)
-            logger.info(
-                "market_data_ingested",
-                symbol=result.report.symbol,
-                rows=result.report.output_rows,
-                gaps=len(result.report.missing_weekdays),
-                adjustment_status=result.report.adjustment_status.value,
+            result = ingest_from_provider(
+                provider,
+                symbol,
+                start,
+                args.end,
+                settings.data_dir,
+                calendar=calendar,
+                now=datetime.now(UTC),
             )
+            _log_ingested(logger, result)
     elif args.command == "ingest-csv":
-        result = ingest_csv(args.path, args.symbol, settings.data_dir, args.adjustment_status)
-        logger.info(
-            "market_data_ingested",
-            symbol=result.report.symbol,
-            rows=result.report.output_rows,
-            gaps=len(result.report.missing_weekdays),
-            adjustment_status=result.report.adjustment_status.value,
+        result = ingest_csv(
+            args.path,
+            args.symbol,
+            settings.data_dir,
+            args.adjustment_status,
+            calendar=calendar_by_name(args.calendar),
+            now=datetime.now(UTC),
         )
+        _log_ingested(logger, result)
+
+
+def _log_ingested(logger: BoundLogger, result: NormalizedMarketData) -> None:
+    logger.info(
+        "market_data_ingested",
+        symbol=result.report.symbol,
+        rows=result.report.output_rows,
+        gaps=len(result.report.missing_weekdays),
+        adjustment_status=result.report.adjustment_status.value,
+        unclosed_bars_dropped=[ts.isoformat() for ts in result.dropped_unclosed],
+    )
 
 
 if __name__ == "__main__":

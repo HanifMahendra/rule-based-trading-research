@@ -58,7 +58,7 @@ Repository documentation and code comments are written in English unless the own
 
 ```text
 src/trading_agent/
-  market_data/   providers (Yahoo, Stooq), validation, checksummed cache
+  market_data/   providers (Yahoo, Stooq), validation, calendars + closed-bar guard, cache
   features/      causal close-bar technical features
   backtest/      Decimal ledger, next-open engine, metrics, baselines, reports
   ml/            research-only examples, purged folds, LR/RF/XGBoost, diagnostics
