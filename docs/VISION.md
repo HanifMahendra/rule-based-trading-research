@@ -72,16 +72,19 @@ retraining. If it does not beat scheduled retraining, it is not used.
 - Retraining only produces a CHALLENGER, never a live model.
 - Every version that trades needs a recorded owner approval: model version, data hash, date,
   and the comparison report against the champion.
-- Minimum checklist before the owner can approve: pass the out-of-sample edge gate, Deflated
-  Sharpe Ratio > 0 (exact threshold convention to be confirmed, see open questions), a passed
-  paper-trading period, then real money starting small.
+- Minimum checklist before the owner can approve: pass the out-of-sample edge gate (below),
+  a passed paper-trading period, then real money starting small.
+- **Edge gate (owner correction, 2026-10-18):** on a target instrument, walk-forward and out of
+  sample, a strategy's Sharpe must rank above the 95th percentile of its matched random-entry
+  distribution AND its Deflated Sharpe Ratio must be at least 0.95. Both are required. A high
+  DSR without beating random entry indicates exposure to, or drift of, the universe, not skill.
 - The risk engine (later) must compute aggregated USD exposure across instruments.
 
 ## 7. Research discipline
 
-- Gate before adaptive mechanisms (Phase 6+): at least one strategy must beat the random-entry
-  distribution out of sample (walk-forward, above the 95th percentile) on a target instrument.
-  If none does, the next focus is signal research, not adaptive systems.
+- Gate before adaptive mechanisms (Phase 6+): at least one strategy must pass the edge gate of
+  section 6 (random-entry Sharpe percentile > 95 AND DSR ≥ 0.95, walk-forward out of sample) on
+  a target instrument. If none does, the next focus is signal research, not adaptive systems.
 - Keep an experiment log of ALL attempts (strategy, variant, parameters), including failures.
   Report the Deflated Sharpe Ratio alongside the ordinary Sharpe ratio.
 - Evaluate relative to buy-and-hold of the same asset and the random-entry distribution; test
@@ -115,7 +118,6 @@ previous ChatGPT model; Q10 → PostgreSQL stays dormant.
 
 ## Open questions
 
-- "Deflated Sharpe Ratio > 0": the DSR of Bailey and López de Prado is a probability in [0, 1].
-  It is unknown whether the owner means the deflated excess Sharpe (SR − SR₀) > 0, which is
-  equivalent to DSR > 0.5, or a stricter probability threshold such as DSR > 0.95.
+- Resolved 2026-10-18: the original "Deflated Sharpe Ratio > 0" is corrected to DSR ≥ 0.95,
+  combined with the random-entry percentile requirement (section 6).
 - TTrades concept definitions: awaiting the owner's Pine Script files.

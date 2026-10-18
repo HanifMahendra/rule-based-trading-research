@@ -138,7 +138,6 @@ Step 8 (design only), which replaces PIT-1 and the old Phase 6 plan.
 ## Decisions requiring user input
 
 - PostgreSQL stays dormant until the owner decides otherwise.
-- The "Deflated Sharpe Ratio > 0" threshold convention (see `VISION.md` open questions).
 - TTrades concept definitions (the owner's Pine Script files) before detector work.
 
 ## Required reviewer checkpoints

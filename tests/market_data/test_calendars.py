@@ -187,15 +187,17 @@ def test_calendar_registry_names_every_asset_class() -> None:
     from trading_agent.market_data.calendars import CALENDAR_CHOICES, calendar_by_name
 
     names = {calendar_by_name(choice).name for choice in CALENDAR_CHOICES}
-    assert names == {"exchange:XNYS", "24/7:00:00 UTC", "fx:17:00 America/New_York",
-                     "metals:17:00 America/New_York"}
+    assert names == {
+        "exchange:XNYS",
+        "24/7:00:00 UTC",
+        "fx:17:00 America/New_York:holidays-closed[12-25,01-01]",
+        "metals:17:00 America/New_York:holidays-closed[12-25,01-01]",
+    }
     with pytest.raises(ValueError, match="Unknown calendar"):
         calendar_by_name("nasdaq")
 
 
-def test_cli_ingest_csv_applies_the_guard(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_cli_ingest_csv_applies_the_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from trading_agent.cli import main
 
     source = tmp_path / "btc.csv"
@@ -212,8 +214,16 @@ def test_cli_ingest_csv_applies_the_guard(
     monkeypatch.setenv("SIA_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(
         "sys.argv",
-        ["sia", "ingest-csv", "BTCUSDT", str(source), "--adjustment-status", "raw",
-         "--calendar", "crypto"],
+        [
+            "sia",
+            "ingest-csv",
+            "BTCUSDT",
+            str(source),
+            "--adjustment-status",
+            "raw",
+            "--calendar",
+            "crypto",
+        ],
     )
     main()
     snapshot = tmp_path / "data/cache/daily/local_csv/snapshots/20260904T120000000000Z"
@@ -221,3 +231,31 @@ def test_cli_ingest_csv_applies_the_guard(
     assert cached["timestamp"].tolist() == [pd.Timestamp("2026-09-03", tz="UTC")]
     request = read_manifest(snapshot / "BTCUSDT.csv.gz")["request"]
     assert request["path"] == "btc.csv" and len(request["sha256"]) == 64
+
+
+@pytest.mark.parametrize("factory", [forex_calendar, metals_calendar])
+def test_christmas_and_new_year_are_closed_by_default(factory: object) -> None:
+    calendar = factory()  # type: ignore[operator]
+    # Christmas 2025 is a Thursday: its trading day runs Wed 17:00 to Thu 17:00 New York.
+    assert calendar.is_open(ny(2025, 12, 24, 12))
+    assert not calendar.is_open(ny(2025, 12, 24, 19))
+    assert not calendar.is_open(ny(2025, 12, 25, 16, 59))
+    assert calendar.is_open(ny(2025, 12, 25, 19))
+    for holiday in (date(2025, 12, 25), date(2026, 1, 1)):
+        with pytest.raises(ValueError, match="trading time"):
+            calendar.daily_close(holiday)
+    assert calendar.daily_close(date(2025, 12, 26)) == ny(2025, 12, 26, 17).tz_convert("UTC")
+
+
+def test_thin_holiday_mode_stays_open_and_flags_the_window() -> None:
+    thin = forex_calendar(holiday_mode="thin")
+    assert thin.is_open(ny(2025, 12, 25, 10)) and thin.is_thin(ny(2025, 12, 25, 10))
+    assert not thin.is_thin(ny(2025, 12, 26, 10))
+    assert not forex_calendar().is_thin(ny(2025, 12, 25, 10))  # closed mode: not a thin session
+    assert thin.daily_close(date(2025, 12, 25)) == ny(2025, 12, 25, 17).tz_convert("UTC")
+    custom = forex_calendar(holidays=("07-04",))
+    assert not custom.is_open(ny(2026, 7, 3, 20)) and custom.is_open(ny(2025, 12, 25, 10))
+    with pytest.raises(ValueError, match="MM-DD"):
+        forex_calendar(holidays=("12/25",))
+    with pytest.raises(ValueError, match="holiday_mode"):
+        forex_calendar(holiday_mode="half")  # type: ignore[arg-type]

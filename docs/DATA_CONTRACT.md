@@ -22,8 +22,14 @@ via `exchange_calendars` (XNYS by default, including holidays and early closes),
 FX 24/5 (Sunday 17:00 to Friday 17:00 New York) and metals (FX week, Sunday 18:00 open, daily
 17:00-18:00 New York break). Daily bars close at the session close or the calendar's explicit
 day boundary (00:00 UTC, 17:00 New York, or midnight New York). Intraday bars count as closed
-at open + duration, which is conservative when a market halts inside a bar. FX/metals holiday
-closures are an unmodeled ASSUMPTION.
+at open + duration, which is conservative when a market halts inside a bar.
+
+FX/metals sessions are configurable ASSUMPTIONS: FX Sunday 17:00 to Friday 17:00 New York; gold
+the same week with a Sunday 18:00 open and a one-hour break after 17:00 New York daily;
+Christmas and New Year's Day (`MM-DD`, configurable) cover the trading day ending 17:00 New
+York on that date, modeled as closed (default) or as thin sessions flagged by `is_thin`. They
+must be validated empirically against Dukascopy gap patterns and adjusted once a broker is
+chosen.
 
 ## Cache formats
 

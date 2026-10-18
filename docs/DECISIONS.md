@@ -1,5 +1,27 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Owner checkpoint decisions after Step 3
+
+**Context:** The owner reviewed Steps 0–4 and resolved the open questions.
+
+**Decisions:**
+- *Edge gate:* the vision's "DSR > 0" is corrected. The gate requires a walk-forward,
+  out-of-sample Sharpe above the 95th percentile of the matched random-entry distribution AND
+  a Deflated Sharpe Ratio ≥ 0.95, on a target instrument (`RULES.md` rule 17). A high DSR
+  without beating random entry indicates universe exposure or drift, not skill. Suite v2
+  reports now carry `edge_gate_criteria` with `counts_as_edge_gate: false`, because its
+  full-period in-sample scope cannot satisfy the gate.
+- *Audit size:* random-entry seeds keep summary statistics only by default; full audits stay
+  for named candidates. `--random-entry-audit` enables seed audits explicitly, and `--no-audit`
+  still drops candidate audits.
+- *FX/gold calendars:* configurable defaults (FX Sunday 17:00 to Friday 17:00 New York; gold
+  with a one-hour break after 17:00 New York) plus Christmas/New Year windows modeled as closed
+  (default) or thin. These remain assumptions, to be validated against Dukascopy gap patterns
+  and adjusted to the chosen broker.
+- *Language:* repository documents stay in English; communication with the owner is Indonesian.
+- *Environment:* OneDrive sync is disabled for this folder by the owner. Agents must not change
+  any OneDrive setting.
+
 ## 2026-10-18 — Baseline suite v2 and the random-entry null model (Step 3)
 
 **Context:** Audit findings A-4/A-5. v1 baselines resize daily (inflated fills, costs and a

@@ -286,6 +286,10 @@ def test_comparison_reports_distributions_and_logs_every_experiment(tmp_path: Pa
     assert momentum["profile"]["rebalance_band"] == D("0.10")
     assert by_label["momentum-v1"]["random_entry"]["profile"]["rebalance_band"] == 0
     assert "audit" not in by_label["trend-v1"]
+    assert all("audit" not in draw for draw in momentum["draws"])  # summary stats per seed only
+    gate = by_label["buy_hold-v1"]["edge_gate_criteria"]
+    assert gate["counts_as_edge_gate"] is False and gate["sharpe_percentile_above_95"] is False
+    assert gate["both_criteria_met"] is False
     entries = [json.loads(line) for line in log.read_text().splitlines()]
     assert len(entries) == 9 and {e["status"] for e in entries} == {"SUCCEEDED"}
     assert {e["experiment_id"] for e in entries} == {serial["experiment_id"]}
@@ -319,3 +323,36 @@ def test_close_returns_feed_metrics_consistently() -> None:
     metrics = evaluate(result)
     assert len(returns) == metrics.daily_periods
     assert metrics.sharpe == pytest.approx(returns.mean() / returns.std(ddof=1) * math.sqrt(252))
+
+
+def test_random_entry_audit_is_explicit_opt_in() -> None:
+    report = compare_suite_v2(
+        panel(sessions=70),
+        initial_cash=D(100000),
+        costs=Costs(),
+        price_mode="synthetic_adjusted",
+        seeds=1,
+        include_audit=False,
+        random_entry_audit=True,
+    )
+    draws = [r["random_entry"]["draws"] for r in report["runs"] if r["random_entry"]["applicable"]]
+    assert draws and all("audit" in draw for group in draws for draw in group)
+
+
+def test_high_dsr_without_beating_random_is_labeled_exposure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import trading_agent.backtest.comparison as comparison
+
+    monkeypatch.setattr(comparison, "DSR_THRESHOLD", 0.0)  # force the DSR criterion to pass
+    report = compare_suite_v2(
+        panel(sessions=70),
+        initial_cash=D(100000),
+        costs=Costs(),
+        price_mode="synthetic_adjusted",
+        seeds=2,
+        include_audit=False,
+    )
+    gate = {r["label"]: r["edge_gate_criteria"] for r in report["runs"]}["buy_hold-v1"]
+    assert gate["deflated_sharpe_at_least_0_95"] and not gate["both_criteria_met"]
+    assert "not skill" in gate["interpretation"]

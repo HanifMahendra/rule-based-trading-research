@@ -44,7 +44,8 @@ The Deflated Sharpe Ratio (Bailey and López de Prado, 2014) uses daily, non-ann
 ratios, population skewness, non-excess kurtosis, and SR0 from the variance of the nine named
 variants' Sharpe ratios (N = 9 trials). Earlier experiments on this data (Phase 4, Phase 5) are
 not counted, so N understates the true number of trials. Both the DSR probability and
-`SR - SR0` are reported. The owner's "DSR > 0" threshold convention is still an open question.
+`SR - SR0` are reported. The edge gate (`RULES.md` rule 17) requires DSR ≥ 0.95 together with
+a random-entry Sharpe percentile above 95, walk-forward out of sample on a target instrument.
 
 ## Verified run, 2026-10-18
 
@@ -83,9 +84,10 @@ SR0 (expected maximum daily Sharpe of nine unskilled trials) = 0.0181.
   essentially unchanged return and risk. Round-trip counts are identical between v1 and v2, and win rates
   are nearly so (momentum 40.9% vs 40.1%). The v1 disposal win rate (for example 84% for momentum) was a rebalancing artifact;
   the round-trip win rate is 40.9%.
-- High DSR probabilities for the hold benchmarks reflect a strong bull market across N=9
-  trials. They do not certify an edge: the trial count is understated and the universe is
-  survivor-selected.
+- High DSR probabilities (buy_hold 0.989, equal_weight 0.988, trend 0.970) without beating
+  random entry indicate exposure to, or drift of, a survivor-selected bull-market universe, not
+  skill. The trial count is also understated. No strategy passes the edge gate; the gate would
+  also require walk-forward out-of-sample evaluation on a target instrument.
 - Realized random-entry exposure matches its target (for example 0.621 vs 0.623 for momentum).
 - Short-side tests are not possible yet; the ledger is long-only.
 

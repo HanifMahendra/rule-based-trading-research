@@ -57,7 +57,14 @@ def build_parser() -> argparse.ArgumentParser:
     backtest.add_argument(
         "--experiment-log", type=Path, default=Path("artifacts/experiments/log.jsonl")
     )
-    backtest.add_argument("--no-audit", action="store_true", help="v2: omit full audits")
+    backtest.add_argument(
+        "--no-audit", action="store_true", help="v2: omit full audits of the named candidates"
+    )
+    backtest.add_argument(
+        "--random-entry-audit",
+        action="store_true",
+        help="v2: also keep full audits for every random-entry seed (very large; off by default)",
+    )
     research = subparsers.add_parser("ml-research", help="Train the fixed research-only ML suite")
     research.add_argument("--cache-dir", type=Path, required=True)
     research.add_argument("--output-dir", type=Path, required=True)
@@ -124,6 +131,7 @@ def main() -> None:
                 hold_symbol=args.hold_symbol,
                 workers=args.workers,
                 include_audit=not args.no_audit,
+                random_entry_audit=args.random_entry_audit,
                 experiment_log=args.experiment_log,
                 progress=lambda step: logger.info("research_backtest_progress", step=step),
             )

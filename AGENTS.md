@@ -47,6 +47,9 @@ Never invent facts. Mark anything the repository cannot establish as "unknown" a
   (for example `momentum-v1`). New behavior gets a new version, and equivalence tests protect
   the old one.
 - Log every experiment (strategy, variant, parameters, data hash, outcome), including failures.
+- Never present a result as edge unless it passes the edge gate in `RULES.md` rule 17: random-entry
+  Sharpe percentile > 95 AND Deflated Sharpe Ratio ≥ 0.95, walk-forward out of sample on a target
+  instrument. A high DSR without beating random entry is universe exposure or drift, not skill.
 - Run `./scripts/check.ps1` (ruff, strict mypy, pytest with coverage) before every commit.
 
 ## Communication

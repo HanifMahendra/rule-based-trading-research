@@ -26,11 +26,12 @@
     a live or paper model.
 16. A model version may trade only with a recorded owner approval naming the model version,
     data hash, date and the comparison report against the champion. Before approval it must
-    pass the out-of-sample edge gate, report a Deflated Sharpe Ratio, and pass a paper-trading
-    period. Real money then starts small.
-17. No adaptive mechanism (Phase 6+) is built until at least one strategy beats the
-    random-entry distribution out of sample (walk-forward, above the 95th percentile) on a
-    target instrument. Until then the focus is signal research.
+    pass the edge gate and a paper-trading period. Real money then starts small.
+17. Edge gate: on a target instrument, walk-forward and out of sample, the strategy's Sharpe
+    ranks above the 95th percentile of its matched random-entry distribution AND its Deflated
+    Sharpe Ratio is at least 0.95. Both are required; a high DSR alone reflects universe
+    exposure or drift, not skill. No adaptive mechanism (Phase 6+) is built until at least one
+    strategy passes this gate. Until then the focus is signal research.
 18. Only closed candles may enter features. Live kline/tick handling must ignore bars that
     are not final.
 19. The risk engine must compute aggregated USD exposure across all instruments.

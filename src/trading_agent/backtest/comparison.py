@@ -45,7 +45,8 @@ from trading_agent.backtest.statistics import (
 from trading_agent.governance import DatasetTier
 
 SUITE_VERSION = "baselines-v2"
-GATE_PERCENTILE = 95.0
+GATE_PERCENTILE = 95.0  # random-entry Sharpe percentile must exceed this ...
+DSR_THRESHOLD = 0.95  # ... AND the Deflated Sharpe Ratio must reach this (RULES.md rule 17)
 
 
 @dataclass(frozen=True)
@@ -90,9 +91,11 @@ _WORKER: dict[str, Any] = {}
 
 
 def _init_worker(
-    frame: pd.DataFrame, initial_cash: Decimal, costs: Costs, price_mode: str
+    frame: pd.DataFrame, initial_cash: Decimal, costs: Costs, price_mode: str, audit: bool
 ) -> None:
-    _WORKER.update(frame=frame, initial_cash=initial_cash, costs=costs, price_mode=price_mode)
+    _WORKER.update(
+        frame=frame, initial_cash=initial_cash, costs=costs, price_mode=price_mode, audit=audit
+    )
 
 
 def _random_run(parameters: dict[str, Any]) -> dict[str, Any]:
@@ -107,7 +110,7 @@ def _random_run(parameters: dict[str, Any]) -> dict[str, Any]:
     )
     metrics = evaluate(result)
     trips = round_trip_metrics(result)
-    return {
+    draw: dict[str, Any] = {
         "seed": strategy.seed,
         "cumulative_return": metrics.cumulative_return,
         "annualized_return": metrics.annualized_return,
@@ -116,6 +119,9 @@ def _random_run(parameters: dict[str, Any]) -> dict[str, Any]:
         "round_trips": trips.closed,
         "realized_exposure": exposure(result, strategy.warmup_sessions),
     }
+    if _WORKER["audit"]:  # Explicit opt-in only: full audits of every seed are very large.
+        draw["audit"] = asdict(result)
+    return draw
 
 
 def _run_random(
@@ -126,8 +132,9 @@ def _run_random(
     costs: Costs,
     price_mode: str,
     workers: int,
+    audit: bool,
 ) -> list[dict[str, Any]]:
-    arguments = (frame, initial_cash, costs, price_mode)
+    arguments = (frame, initial_cash, costs, price_mode, audit)
     if workers <= 1:
         _init_worker(*arguments)
         return [_random_run(spec) for spec in specs]
@@ -163,9 +170,12 @@ def compare_suite_v2(
     hold_symbol: str | None = "SPY",
     workers: int = 1,
     include_audit: bool = True,
+    random_entry_audit: bool = False,
     experiment_log: Path | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
+    """Run suite v2. Named candidates keep full audits unless ``include_audit`` is False;
+    random-entry seeds keep summary statistics only unless ``random_entry_audit`` is True."""
     if seeds < 1:
         raise ValueError("At least one random-entry seed is required")
     started = datetime.now(UTC)
@@ -200,6 +210,7 @@ def compare_suite_v2(
             hold_symbol=hold_symbol,
             workers=workers,
             include_audit=include_audit,
+            random_entry_audit=random_entry_audit,
             progress=progress,
             record=record,
         )
@@ -229,6 +240,7 @@ def _compare(
     hold_symbol: str | None,
     workers: int,
     include_audit: bool,
+    random_entry_audit: bool,
     progress: Callable[[str], None] | None,
     record: Callable[..., None],
 ) -> dict[str, Any]:
@@ -286,6 +298,7 @@ def _compare(
                 costs=costs,
                 price_mode=price_mode,
                 workers=workers,
+                audit=random_entry_audit,
             )
             sharpe_rank = _rank(metrics.sharpe, [d["sharpe"] for d in draws])
             run["random_entry"] = {
@@ -312,6 +325,27 @@ def _compare(
             }
             if progress:
                 progress(f"random-entry {candidate.label} ({seeds} seeds)")
+        percentile = (
+            run["random_entry"]["percentile"]["sharpe"]
+            if run["random_entry"]["applicable"]
+            else None
+        )
+        probability = run["deflated_sharpe"]["probability"]
+        above = percentile is not None and percentile > GATE_PERCENTILE
+        dsr_ok = probability is not None and probability >= DSR_THRESHOLD
+        run["edge_gate_criteria"] = {
+            # The real gate needs walk-forward out-of-sample data on a target instrument; this
+            # full-period in-sample run can only show whether the criteria would be met.
+            "counts_as_edge_gate": False,
+            "sharpe_percentile_above_95": above,
+            "deflated_sharpe_at_least_0_95": dsr_ok,
+            "both_criteria_met": above and dsr_ok,
+            "interpretation": (
+                "high DSR without beating random entry: universe exposure or drift, not skill"
+                if dsr_ok and not above
+                else None
+            ),
+        }
         if include_audit:
             run["audit"] = asdict(result)
         runs.append(run)
@@ -326,6 +360,7 @@ def _compare(
             round_trips=run["round_trips"],
             deflated_sharpe=run["deflated_sharpe"],
             random_entry={k: v for k, v in run["random_entry"].items() if k != "draws"},
+            edge_gate_criteria=run["edge_gate_criteria"],
         )
     return {
         "report_version": 2,

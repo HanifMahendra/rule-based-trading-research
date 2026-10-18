@@ -5,8 +5,9 @@ session close or explicit day boundary. Intraday bars are treated as closed at
 ``open + duration``: never earlier than the true close, so the guard is conservative when a
 market halts inside a bar (for example the Friday FX close).
 
-Calendar conventions are explicit research assumptions. FX/metals holiday closures (for
-example Christmas and New Year) are NOT modeled; only the weekly schedule is.
+Calendar conventions are explicit, configurable research assumptions. FX/metals schedules,
+including Christmas/New Year closures, await empirical validation against Dukascopy gap
+patterns and the chosen broker's sessions.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from functools import lru_cache
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import exchange_calendars as xcals  # type: ignore[import-untyped]
 import pandas as pd
@@ -133,34 +134,73 @@ class ContinuousCalendar:
         return self.day_boundary.interval(session)[1]
 
 
+HolidayMode = Literal["closed", "thin"]
+DEFAULT_OTC_HOLIDAYS = ("12-25", "01-01")
+
+
 @dataclass(frozen=True)
 class WeeklyOtcCalendar:
     """OTC week from Sunday open to Friday 17:00 New York, with an optional daily break.
 
-    FX (24/5) opens Sunday 17:00 New York. Spot gold opens Sunday 18:00 and pauses daily
-    17:00-18:00 New York. These are ASSUMPTIONS about typical broker sessions; holidays are
-    not modeled.
+    Configurable ASSUMPTIONS about typical broker sessions, pending empirical validation
+    against Dukascopy gap patterns and final adjustment to the chosen broker:
+
+    - FX (24/5) opens Sunday 17:00 and closes Friday 17:00 New York.
+    - Spot gold opens Sunday 18:00 and pauses daily for about one hour after 17:00 New York.
+    - Holidays (default Christmas and New Year's Day, as ``MM-DD``) cover the trading day that
+      ends at 17:00 New York on that date, i.e. from 17:00 the previous evening.
+      ``holiday_mode="closed"`` treats that window as no trading. ``"thin"`` keeps it open
+      but flags it through ``is_thin`` so cost models can widen spreads.
     """
 
     kind: str = "fx"
     day_boundary: DayBoundary = DayBoundary.NEW_YORK_1700
     sunday_open_hour: int = 17
     daily_break_hours: int = 0
+    holidays: tuple[str, ...] = DEFAULT_OTC_HOLIDAYS
+    holiday_mode: HolidayMode = "closed"
     name: str = field(init=False)
 
     def __post_init__(self) -> None:
         if not 0 <= self.daily_break_hours < 24 or not 17 <= self.sunday_open_hour <= 23:
             raise ValueError("Invalid OTC session definition")
-        object.__setattr__(self, "name", f"{self.kind}:{self.day_boundary.value}")
+        if self.holiday_mode not in ("closed", "thin"):
+            raise ValueError("holiday_mode must be 'closed' or 'thin'")
+        for holiday in self.holidays:
+            try:
+                datetime.strptime(f"2024-{holiday}", "%Y-%m-%d")
+            except ValueError as exc:
+                raise ValueError(f"Holiday must be MM-DD: {holiday!r}") from exc
+        object.__setattr__(
+            self,
+            "name",
+            f"{self.kind}:{self.day_boundary.value}:holidays-{self.holiday_mode}"
+            f"[{','.join(self.holidays)}]",
+        )
 
-    def is_open(self, instant: pd.Timestamp) -> bool:
-        local = _utc(instant).tz_convert(NEW_YORK)
+    def _weekly_open(self, local: pd.Timestamp) -> bool:
         weekday, hour = local.weekday(), local.hour  # Monday=0 ... Sunday=6
         if weekday == 5 or (weekday == 4 and hour >= 17):
             return False
         if weekday == 6:
             return hour >= self.sunday_open_hour
         return not 17 <= hour < 17 + self.daily_break_hours
+
+    def _in_holiday(self, local: pd.Timestamp) -> bool:
+        # The holiday's trading day ends at 17:00 on the holiday date.
+        trading_date = (local + timedelta(hours=7)).date()  # 17:00 local rolls to the next day
+        return trading_date.strftime("%m-%d") in self.holidays
+
+    def is_open(self, instant: pd.Timestamp) -> bool:
+        local = _utc(instant).tz_convert(NEW_YORK)
+        if not self._weekly_open(local):
+            return False
+        return not (self.holiday_mode == "closed" and self._in_holiday(local))
+
+    def is_thin(self, instant: pd.Timestamp) -> bool:
+        """True inside a holiday window when holidays are modeled as thin sessions."""
+        local = _utc(instant).tz_convert(NEW_YORK)
+        return self.holiday_mode == "thin" and self._weekly_open(local) and self._in_holiday(local)
 
     def daily_close(self, session: date) -> pd.Timestamp:
         start, end = self.day_boundary.interval(session)
@@ -171,12 +211,29 @@ class WeeklyOtcCalendar:
         return end
 
 
-def forex_calendar(day_boundary: DayBoundary = DayBoundary.NEW_YORK_1700) -> WeeklyOtcCalendar:
-    return WeeklyOtcCalendar("fx", day_boundary)
+def forex_calendar(
+    day_boundary: DayBoundary = DayBoundary.NEW_YORK_1700,
+    *,
+    holidays: tuple[str, ...] = DEFAULT_OTC_HOLIDAYS,
+    holiday_mode: HolidayMode = "closed",
+) -> WeeklyOtcCalendar:
+    return WeeklyOtcCalendar("fx", day_boundary, holidays=holidays, holiday_mode=holiday_mode)
 
 
-def metals_calendar(day_boundary: DayBoundary = DayBoundary.NEW_YORK_1700) -> WeeklyOtcCalendar:
-    return WeeklyOtcCalendar("metals", day_boundary, sunday_open_hour=18, daily_break_hours=1)
+def metals_calendar(
+    day_boundary: DayBoundary = DayBoundary.NEW_YORK_1700,
+    *,
+    holidays: tuple[str, ...] = DEFAULT_OTC_HOLIDAYS,
+    holiday_mode: HolidayMode = "closed",
+) -> WeeklyOtcCalendar:
+    return WeeklyOtcCalendar(
+        "metals",
+        day_boundary,
+        sunday_open_hour=18,
+        daily_break_hours=1,
+        holidays=holidays,
+        holiday_mode=holiday_mode,
+    )
 
 
 CALENDAR_CHOICES = ("xnys", "crypto", "fx", "metals")
