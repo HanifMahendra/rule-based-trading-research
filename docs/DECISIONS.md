@@ -1,5 +1,38 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Local CI workflow and secret scanning (Step 7)
+
+**Context:** Audit B-4: there was no CI or automated secret scanning. The owner asked for the
+workflow to be prepared locally, without pushing.
+
+**Chosen approach:** `.github/workflows/ci.yml` installs the exact Windows/CPython 3.12 lock and
+runs `pip check`, ruff, strict mypy and pytest with coverage on `windows-latest`. A second job
+on `ubuntu-latest` downloads gitleaks v8.30.1, verifies the release checksum, and scans the full
+history (`fetch-depth: 0`) with redacted output. It uses no third-party action beyond
+checkout/setup-python, so it needs no license key. `scripts/scan-secrets.ps1` runs the same
+scan locally.
+
+**Verification (local):** the CI-equivalent commands pass (180 tests, coverage 95%). gitleaks
+8.30.1 found no leaks in the git history. A directory scan found 12 `generic-api-key` matches,
+all in third-party code under the ignored `.venv/` and none in project files. The workflow
+itself has not run on GitHub; that requires the owner's permission to push.
+
+## 2026-10-18 — Step 8 design document (design only)
+
+**Context:** The owner asked for a design replacing the cancelled equity PIT-1 and the old
+Phase 6 plan, explicitly covering a short-capable ledger with margin, leverage, swap/rollover
+and funding, a Binance parser for millisecond and microsecond timestamps, and Dukascopy access
+without an official API.
+
+**Chosen approach:** `DESIGN_STEP8.md` defines instrument specifications, cost and carry models,
+ledger v2, historical and live pipelines, train–serve skew validation, the detector contract
+(`anchor_time` versus `confirmed_at`) and order, the (a)→(b)→(c) model plan, and a proposed
+roadmap for phases 6–17. External facts not verified in this session are marked TO VERIFY.
+Conventions are marked ASSUMPTION.
+
+**Consequences:** Nothing is implemented. The roadmap table remains the old plan until the owner
+approves the proposal; the open questions are listed in the design.
+
 ## 2026-10-18 — Parallel random-entry contention diagnosis
 
 **Context:** The Step 3 run averaged about 16 s per random-entry run under 15 workers, against

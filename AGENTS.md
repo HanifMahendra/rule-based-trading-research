@@ -80,6 +80,7 @@ timeframes and models are defined in `docs/VISION.md`.
 ```powershell
 ./scripts/bootstrap.ps1                 # create .venv from requirements-dev.lock
 ./scripts/check.ps1                     # ruff + mypy --strict + pytest --cov
+./scripts/scan-secrets.ps1              # gitleaks over the full git history
 .venv/Scripts/sia --help                # CLI entry point (trading_agent.cli:main)
 ```
 

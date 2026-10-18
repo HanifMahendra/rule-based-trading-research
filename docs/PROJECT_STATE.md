@@ -9,8 +9,10 @@ RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision reco
 replaceable market calendars) Step 2 (versioned, never-overwritten cache with manifest v2), Step 4 (backtest performance,
 6.0x faster with a byte-identical v1 report) and Step 3 (baseline suite v2 with matched
 random-entry distributions; see `BASELINES_V2.md`) are done. The owner approved continuing on
-2026-10-18; Step 5 (code cleanup) and Step 6
-(documentation aligned with code) are done.
+2026-10-18; Steps 5 (code cleanup), 6 (documentation
+aligned with code), 7 (local CI workflow and gitleaks; not pushed) and 8 (design document
+`DESIGN_STEP8.md`, not implemented) are done. Owner checkpoint: waiting for approval of the
+design and answers to its open questions.
 The target is now BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h (see `VISION.md`). The
 US-equity pipeline and cache are a frozen infrastructure regression testbed. Equity PIT-1 is
 cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
@@ -79,7 +81,7 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 - Ruff: passed.
 - Mypy strict mode: passed for 35 source files.
-- Pytest: 179 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
+- Pytest: 180 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
   hard-link branch cannot run on Windows).
 - Closed-candle guard: XNYS sessions/early closes, 24/7, FX and metals weekly schedules,
   DST-aware day boundaries and an in-progress-session ingestion regression test pass.
@@ -132,9 +134,9 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 ## Next planned milestone
 
-Owner checkpoint after Step 3. With approval: Step 5 (code cleanup), Step 6 (documentation fixes
-D-1 to D-6 and roadmap alignment), Step 7 (local CI and gitleaks; push awaits permission), then
-Step 8 (design only), which replaces PIT-1 and the old Phase 6 plan.
+Owner review of `DESIGN_STEP8.md`. After approval, the design's section 9 order applies:
+instrument specs, Binance pipeline, Dukascopy pipeline, ledger v2, detectors, model (a).
+Pushing the prepared CI workflow needs the owner's permission.
 
 ## Decisions requiring user input
 
