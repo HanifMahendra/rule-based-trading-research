@@ -134,6 +134,23 @@ class ResearchModel:
         return ResearchPredictions(output, self.evidence, self.model_id, self.label_spec)
 
 
+IMPLEMENTATION_FILES = (
+    "ml/models.py",
+    "ml/data.py",
+    "features/engine.py",
+    "market_data/panel.py",
+)
+
+
+def implementation_hashes() -> dict[str, str]:
+    """SHA256 of every source file that shapes a model's inputs, labels or estimator."""
+    root = Path(__file__).resolve().parents[1]
+    return {
+        name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+        for name in IMPLEMENTATION_FILES
+    }
+
+
 def dependency_versions() -> dict[str, str]:
     return {
         name: version(name) for name in ("numpy", "pandas", "scikit-learn", "xgboost", "joblib")
@@ -193,7 +210,8 @@ def fit_research(
         "labels": asdict(examples.labels),
         "feature_version": FEATURE_VERSION,
         "versions": dependency_versions(),
-        "implementation_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "identity_version": 2,
+        "implementation_sha256": implementation_hashes(),
     }
     model_id = hashlib.sha256(
         json.dumps(identity, sort_keys=True, default=str).encode()

@@ -10,7 +10,7 @@ from pathlib import Path
 import joblib  # type: ignore[import-untyped]
 import numpy as np
 
-from trading_agent.backtest.report import write_report
+from trading_agent.artifacts import write_json_exclusive
 from trading_agent.governance import DatasetTier, DataUse, require_data_use
 from trading_agent.ml.data import (
     FEATURE_COLUMNS,
@@ -72,7 +72,7 @@ def run_experiment(
         "promotion_performed": False,
         "pristine_holdout_claimed": False,
     }
-    write_report(plan, output / "plan.json")
+    write_json_exclusive(plan, output / "plan.json")
     records: list[dict[str, object]] = []
     for fold_index, fold in enumerate(folds):
         for spec in models:
@@ -141,10 +141,10 @@ def run_experiment(
                     {"status": "FAILED", "error_type": type(exc).__name__, "error": str(exc)[:1000]}
                 )
             records.append(record)
-            write_report(record, output / f"{name}.json")
+            write_json_exclusive(record, output / f"{name}.json")
     report = dict(plan)
     report["status"] = "SUCCEEDED" if all(r["status"] == "SUCCEEDED" for r in records) else "FAILED"
     report["runs"] = records
     report["completed_at"] = datetime.now(UTC).isoformat()
-    write_report(report, output / "report.json")
+    write_json_exclusive(report, output / "report.json")
     return report

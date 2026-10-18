@@ -5,7 +5,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from trading_agent.config import get_settings
+from trading_agent.config import get_settings, require_database_url
 from trading_agent.db import models  # noqa: F401
 from trading_agent.db.base import Base
 
@@ -30,6 +30,8 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    # Offline DDL generation may use the placeholder; a live connection may not.
+    require_database_url(get_settings())
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

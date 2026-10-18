@@ -1,5 +1,27 @@
 # Architecture Decision Log
 
+## 2026-10-18 — Code cleanup (Step 5)
+
+**Context:** Audit findings C-3, C-4, C-6 and B-2.
+
+**Chosen approach:** `prepare_bars` moves to `market_data/panel.py` (still re-exported by
+the engine), and exclusive JSON writing moves to `artifacts.py` (`report.write_report` and
+`_encode` delegate). Research ML therefore no longer imports backtest modules. `build_examples`
+validates the panel once instead of twice, with outputs unchanged. Model identity v2 hashes every
+file that shapes inputs, labels or estimators (`ml/models.py`, `ml/data.py`,
+`features/engine.py`, `market_data/panel.py`) and records `identity_version: 2`, so model IDs of
+new runs differ from the Phase 5 IDs by design. The CLI logger component is `cli`. Online
+Alembic migrations refuse the committed placeholder password (offline DDL may still use it).
+The unused `environment`, `broker_mode` and `trading_halted` settings are documented as
+reserved. Validation error paths gain tests.
+
+**Not changed:** The broad `except Exception` in the ML experiment runner stays: every
+failure is persisted and forces a nonzero exit, and narrowing it would change failure
+semantics of an accepted phase.
+
+**Verification:** 179 tests, coverage 95%; the v1 golden report hash and real-cache
+equivalence checks are unchanged; offline DDL generation still passes.
+
 ## 2026-10-18 — Owner checkpoint decisions after Step 3
 
 **Context:** The owner reviewed Steps 0–4 and resolved the open questions.

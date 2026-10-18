@@ -11,10 +11,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from trading_agent.backtest.engine import prepare_bars
 from trading_agent.features import build_features
 from trading_agent.governance import DatasetEvidence, DatasetTier
 from trading_agent.market_data.cache import read_cache
+from trading_agent.market_data.panel import prepare_bars
 
 FEATURE_VERSION = "research-dimensionless-v1"
 FEATURE_COLUMNS = (
@@ -63,7 +63,11 @@ class Examples:
 
 
 def research_features(bars: pd.DataFrame) -> pd.DataFrame:
-    features = build_features(prepare_bars(bars))
+    return _research_features(prepare_bars(bars))
+
+
+def _research_features(prepared: pd.DataFrame) -> pd.DataFrame:
+    features = build_features(prepared)
     for source, target in [
         ("macd", "macd_ratio"),
         ("macd_signal", "macd_signal_ratio"),
@@ -79,7 +83,7 @@ def build_examples(
 ) -> Examples:
     spec = labels or LabelSpec()
     normalized = prepare_bars(bars)
-    features = research_features(normalized)
+    features = _research_features(normalized)  # validated once
     future_close = features.groupby("symbol")["close"].shift(-spec.horizon)
     label_end = features.groupby("symbol")["timestamp"].shift(-spec.horizon)
     returns = future_close / features["close"] - 1

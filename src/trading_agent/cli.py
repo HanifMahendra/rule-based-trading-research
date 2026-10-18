@@ -83,7 +83,7 @@ def main() -> None:
     args = build_parser().parse_args()
     settings = get_settings()
     configure_logging(settings.log_level)
-    logger = get_logger(component="market_data_cli")
+    logger = get_logger(component="cli")
 
     if args.command in ("ml-research", "dataset-eligibility"):
         from trading_agent.ml.data import development_folds, load_examples

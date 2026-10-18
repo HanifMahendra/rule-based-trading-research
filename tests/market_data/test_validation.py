@@ -25,7 +25,14 @@ def test_normalizes_schema_timestamp_and_symbol() -> None:
         raw_frame(), symbol="aapl", source="fixture", adjustment_status=AdjustmentStatus.ADJUSTED
     )
     assert list(result.frame.columns) == [
-        "symbol", "timestamp", "open", "high", "low", "close", "volume", "source",
+        "symbol",
+        "timestamp",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "source",
         "adjustment_status",
     ]
     assert result.frame["timestamp"].dt.tz is not None
@@ -71,6 +78,48 @@ def test_missing_weekdays_are_reported_not_filled() -> None:
         frame, symbol="AAPL", source="fixture", adjustment_status=AdjustmentStatus.RAW
     )
     assert [value.date().isoformat() for value in result.report.missing_weekdays] == [
-        "2024-01-03", "2024-01-04"
+        "2024-01-03",
+        "2024-01-04",
     ]
     assert len(result.frame) == 2
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("symbol", "Invalid symbol"),
+        ("source", "source must be non-empty"),
+        ("columns", "Missing required columns"),
+        ("parse", "Unable to parse"),
+        ("null", "Null values"),
+        ("fraction", "whole units"),
+    ],
+)
+def test_validation_error_paths(change: str, message: str) -> None:
+    frame = pd.DataFrame(
+        {
+            "date": ["2024-01-02", "2024-01-03"],
+            "open": [10.0, 10.0],
+            "high": [11.0, 11.0],
+            "low": [9.0, 9.0],
+            "close": [10.5, 10.5],
+            "volume": [100, 100],
+        }
+    )
+    symbol, source = "SPY", "fixture"
+    if change == "symbol":
+        symbol = "bad symbol!"
+    elif change == "source":
+        source = " "
+    elif change == "columns":
+        frame = frame.drop(columns="volume")
+    elif change == "parse":
+        frame["open"] = ["x", "y"]
+    elif change == "null":
+        frame.loc[0, "close"] = None
+    else:
+        frame["volume"] = [100.5, 100]
+    with pytest.raises(MarketDataValidationError, match=message):
+        normalize_and_validate(
+            frame, symbol=symbol, source=source, adjustment_status=AdjustmentStatus.ADJUSTED
+        )

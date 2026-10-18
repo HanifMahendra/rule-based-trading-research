@@ -2,27 +2,20 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import asdict
-from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
 
+from trading_agent.artifacts import encode_json_value, write_json_exclusive
 from trading_agent.backtest.accounting import Costs
 from trading_agent.backtest.baselines import baseline_suite
 from trading_agent.backtest.engine import run_backtest
 from trading_agent.backtest.metrics import evaluate
 from trading_agent.governance import DatasetTier
 
-
-def _encode(value: object) -> str:
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, date):
-        return value.isoformat()
-    raise TypeError(f"Unsupported report value: {type(value).__name__}")
+_encode = encode_json_value  # Retained name for existing callers.
 
 
 def compare_baselines(
@@ -61,7 +54,4 @@ def compare_baselines(
 
 def write_report(report: dict[str, object], path: Path) -> None:
     """Refuse to overwrite an existing experiment. Caller owns artifact retention."""
-    encoded = json.dumps(report, default=_encode, allow_nan=False, sort_keys=True, indent=2)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x", encoding="utf-8", newline="\n") as handle:
-        handle.write(encoded + "\n")
+    write_json_exclusive(report, path)

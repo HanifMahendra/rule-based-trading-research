@@ -22,6 +22,7 @@ from typing import Any
 
 import pandas as pd
 
+from trading_agent.artifacts import encode_json_value
 from trading_agent.backtest.accounting import ZERO, Costs
 from trading_agent.backtest.baselines import Baseline
 from trading_agent.backtest.benchmarks import (
@@ -34,7 +35,6 @@ from trading_agent.backtest.benchmarks import (
 )
 from trading_agent.backtest.engine import BacktestResult, Strategy, run_backtest
 from trading_agent.backtest.metrics import close_returns, evaluate
-from trading_agent.backtest.report import _encode
 from trading_agent.backtest.roundtrips import exposure, round_trip_metrics
 from trading_agent.backtest.statistics import (
     deflated_sharpe,
@@ -155,7 +155,9 @@ def _summary(values: Sequence[float | None]) -> dict[str, float | int] | None:
 def append_experiment_log(path: Path, records: Sequence[dict[str, Any]]) -> None:
     """Append-only JSON Lines log of every experiment, including failures."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = [json.dumps(r, default=_encode, sort_keys=True, allow_nan=False) for r in records]
+    lines = [
+        json.dumps(r, default=encode_json_value, sort_keys=True, allow_nan=False) for r in records
+    ]
     with path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write("".join(line + "\n" for line in lines))
 
@@ -190,7 +192,7 @@ def compare_suite_v2(
     experiment_id = (
         f"{started:%Y%m%dT%H%M%SZ}-"
         + hashlib.sha256(
-            json.dumps(configuration, default=_encode, sort_keys=True).encode()
+            json.dumps(configuration, default=encode_json_value, sort_keys=True).encode()
         ).hexdigest()[:12]
     )
     log: list[dict[str, Any]] = []

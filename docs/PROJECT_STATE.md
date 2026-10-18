@@ -8,8 +8,8 @@ Post-audit remediation (owner-approved plan in `VISION.md` section 8), after ver
 RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record), Step 1 (closed-candle guard on
 replaceable market calendars) Step 2 (versioned, never-overwritten cache with manifest v2), Step 4 (backtest performance,
 6.0x faster with a byte-identical v1 report) and Step 3 (baseline suite v2 with matched
-random-entry distributions; see `BASELINES_V2.md`) are done. Owner checkpoint: waiting for
-approval before Step 5.
+random-entry distributions; see `BASELINES_V2.md`) are done. The owner approved continuing on
+2026-10-18; Step 5 (code cleanup) is done.
 The target is now BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h (see `VISION.md`). The
 US-equity pipeline and cache are a frozen infrastructure regression testbed. Equity PIT-1 is
 cancelled; production-valid ML evaluation remains blocked (no trusted verifier).
@@ -77,8 +77,8 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 ## Test status
 
 - Ruff: passed.
-- Mypy strict mode: passed for 29 source files.
-- Pytest: 167 passed; total measured coverage 94%; governance 100%, cache 98% (the POSIX
+- Mypy strict mode: passed for 35 source files.
+- Pytest: 179 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
   hard-link branch cannot run on Windows).
 - Closed-candle guard: XNYS sessions/early closes, 24/7, FX and metals weekly schedules,
   DST-aware day boundaries and an in-progress-session ingestion regression test pass.

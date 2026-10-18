@@ -61,9 +61,12 @@ Repository documentation and code comments are written in English unless the own
 
 ```text
 src/trading_agent/
-  market_data/   providers (Yahoo, Stooq), validation, calendars + closed-bar guard, cache
+  market_data/   providers (Yahoo, Stooq), validation, calendars + closed-bar guard, cache,
+                 aligned multi-symbol panels (panel.py)
   features/      causal close-bar technical features
-  backtest/      Decimal ledger, next-open engine, metrics, baselines, reports
+  backtest/      Decimal ledger, next-open engine, metrics, baselines v1/v2, random entry,
+                 round trips, Deflated Sharpe, comparison reports
+  artifacts.py   deterministic never-overwritten JSON research artifacts
   ml/            research-only examples, purged folds, LR/RF/XGBoost, diagnostics
   governance.py  dataset tiers and the fail-closed data-use guard
   db/            dormant PostgreSQL schema (Alembic migrations)

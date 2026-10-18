@@ -15,8 +15,15 @@ class BrokerMode(StrEnum):
     PAPER = "PAPER"
 
 
+PLACEHOLDER_DATABASE_PASSWORD = "change-me"
+
+
 class Settings(BaseSettings):
-    """Environment-backed settings. Live mode is intentionally unrepresentable."""
+    """Environment-backed settings. Live mode is intentionally unrepresentable.
+
+    ``environment``, ``broker_mode`` and ``trading_halted`` are RESERVED safety defaults for the
+    future control plane: no current code path trades, so nothing reads them yet.
+    """
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -55,3 +62,12 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     return Settings()
+
+
+def require_database_url(settings: Settings) -> str:
+    """Return the database URL for a real connection; the committed placeholder fails closed."""
+    if f":{PLACEHOLDER_DATABASE_PASSWORD}@" in settings.database_url:
+        raise ValueError(
+            "SIA_DATABASE_URL still uses the placeholder password; set a local value in .env"
+        )
+    return settings.database_url
