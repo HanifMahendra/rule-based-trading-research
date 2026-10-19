@@ -1,0 +1,21 @@
+# Frozen evaluation periods for XAUUSD (HistData.com M1 bid), spec R-V3, R-V3a, R-V6.
+# Owner decision of 2026-10-20, frozen before the first backtest run. Changing any value needs an
+# owner decision and an entry in docs/DECISIONS.md. Times are UTC; ends are exclusive.
+
+[periods]
+evaluation_start = "2021-01-01T00:00:00Z"
+# Last clean day is 2026-06-27; re-sent conflicting minutes start on 2026-06-28.
+evaluation_end = "2026-06-28T00:00:00Z"
+holdout_fraction = 0.25
+# The last 25% of [evaluation_start, evaluation_end) by time: exactly 501 of 2,004 days.
+holdout_start = "2025-02-12T00:00:00Z"
+# From here to the end of the data: "problem data period", reported separately, never part of
+# the in-sample or holdout results.
+problem_start = "2026-06-28T00:00:00Z"
+frozen_on = "2026-10-20"
+
+# Degraded data inside the evaluation range: kept, but flagged in every report.
+[[degraded]]
+start = "2023-01-23T00:00:00Z"
+end = "2023-07-29T00:00:00Z"
+reason = "HistData 2023 file misses whole hours (about four per day from February to July)"

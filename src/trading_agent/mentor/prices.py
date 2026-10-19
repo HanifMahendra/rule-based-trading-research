@@ -2,8 +2,9 @@
 
 Prices are float64, so trading logic never compares them for exact equality. The epsilon only
 absorbs representation noise; how far price must trade through a limit is a separate,
-explicit parameter (``fill_through_ticks``). Limit rules apply to entries and to take-profit
-exits; stop-losses are stop orders that trigger on touch, with optional adverse slippage.
+explicit parameter in price units (``fill_through``, owner variants 0 and 0.01). Limit rules
+apply to entries and to take-profit exits; stop-losses are stop orders that trigger on touch,
+with optional adverse slippage in ticks.
 """
 
 from __future__ import annotations
@@ -31,26 +32,24 @@ def price_above(price: float, level: float, epsilon: float) -> bool:
     return price > level + epsilon
 
 
-def _through(fill_through_ticks: int, spec: InstrumentSpec) -> float:
-    if fill_through_ticks < 0:
-        raise ValueError("fill_through_ticks must be non-negative")
-    return fill_through_ticks * spec.tick_size
+def _through(fill_through: float) -> float:
+    if not fill_through >= 0:
+        raise ValueError("fill_through must be non-negative")
+    return fill_through
 
 
 def buy_limit_filled(
-    *, low: float, limit: float, spec: InstrumentSpec, fill_through_ticks: int = 0
+    *, low: float, limit: float, spec: InstrumentSpec, fill_through: float = 0.0
 ) -> bool:
-    """A buy limit fills when the candle's low reaches ``limit - fill_through_ticks * tick``."""
-    trigger = limit - _through(fill_through_ticks, spec)
-    return price_at_or_below(low, trigger, spec.price_epsilon)
+    """A buy limit fills when the candle's low reaches ``limit - fill_through``."""
+    return price_at_or_below(low, limit - _through(fill_through), spec.price_epsilon)
 
 
 def sell_limit_filled(
-    *, high: float, limit: float, spec: InstrumentSpec, fill_through_ticks: int = 0
+    *, high: float, limit: float, spec: InstrumentSpec, fill_through: float = 0.0
 ) -> bool:
-    """A sell limit fills when the candle's high reaches ``limit + fill_through_ticks * tick``."""
-    trigger = limit + _through(fill_through_ticks, spec)
-    return price_at_or_above(high, trigger, spec.price_epsilon)
+    """A sell limit fills when the candle's high reaches ``limit + fill_through``."""
+    return price_at_or_above(high, limit + _through(fill_through), spec.price_epsilon)
 
 
 def sell_stop_triggered(*, low: float, stop: float, spec: InstrumentSpec) -> bool:

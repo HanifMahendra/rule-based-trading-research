@@ -1,5 +1,38 @@
 # Architecture Decision Log
 
+## 2026-10-20 — Data from 2021, frozen evaluation periods, stage 4: state machine (spec v0.7)
+
+**Context:** The owner approved the detector stage, allowed the push of two commits (remote
+`main` = `cc205db`), moved the evaluation range before the conflicting data, changed the
+fill-through unit and set defaults for the first two Yakitori questions.
+
+**Decisions and actions:**
+- *Data:* HistData XAUUSD 2021–2023 added (no conflicting minutes; the London-minus-5 clock
+  holds: the 07:30 payroll spikes fall exactly in the November mismatch weeks). 400,978 5M bars
+  from 2021-01-03 to 2026-10-16. New finding: the 2023 file misses about four whole hours per
+  day from February to July (518 one-hour holes); kept, flagged as degraded.
+- *Periods (owner, R-V6):* evaluation 2021-01-01 to 2026-06-27; holdout from 2025-02-12 (the
+  last 25% by time, 501 of 2,004 days); problem period from 2026-06-28, reported separately.
+  Frozen in `configs/mentor/xauusd.toml`; `mentor/periods.py` rejects a drifted boundary. Reason:
+  no backtest had run, so moving the boundary could not contaminate the holdout.
+- *Fill-through (owner):* in price units, `fill_through_price ∈ {0, 0.01}`; the tick size stays
+  0.001.
+- *Yakitori defaults (owner):* the sweep candle may be the shift candle; the stop sits under
+  the lowest low until the order (variant: the sweep low); invalidation uses the initial sweep
+  low.
+- *State machine (PROVISIONAL R-SM1 to R-SM12):* `mentor/strategy/` builds a setup per sweep
+  (bias, shift, CISD, 1H context, stop, target, R:R after costs, with a recorded reason for
+  every rejection) and simulates the order and position (cancellations a–e, fills, stop before
+  target, gap opens, data holes, break-even). Tests cover every rule, mirror symmetry and prefix
+  equivalence.
+- *Finding (YQ-3):* in sample, rule c (any opposite CISD) cancelled 251 of 584 placed orders,
+  more than were filled; 162 of them would have filled without it. `cancel_c ∈ {any, off}` is a
+  variant until Yakitori explains the rule.
+
+**Consequences:** Only frequencies were looked at, on the in-sample period; no performance
+number has been computed. The one-position rule, the variant grid and the reports are the next
+stages.
+
 ## 2026-10-20 — Mentor backtester stage 3: detectors (spec v0.6)
 
 **Context:** Stage 3 of the rule-based backtester, under the owner's working mode (technical

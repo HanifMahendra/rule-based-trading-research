@@ -71,6 +71,20 @@ before any shift. A deeper TS sweep followed (18:15 WIB, low 4,176.155, shift 18
 to the entry. The 4H bias turned bullish at 16:00 WIB that day (it had been reset to neutral by
 a data hole on 2026-09-28). Whether Yakitori's OANDA trade filled cannot be told from HistData.
 
+### Open questions for Yakitori (asked by the owner on 2026-10-20)
+
+The backtester uses the owner's defaults until Yakitori answers (spec section 11, YQ-1 to YQ-3).
+
+1. Can the candle that sweeps the low also be the Shift candle? *Default: yes (2.8% of the
+   setups that reach a shift, 2021-01 to 2025-02).*
+2. After the sweep, if a later wick goes even lower but no candle closes below the sweep low,
+   where does the SL go: under that lower wick, or under the original sweep low? *Default:
+   under the lowest wick (19.5% of placed orders are affected).*
+3. While the buy limit at the CISD waits, which "new bearish CISD" cancels it? Price coming back
+   down to the CISD line almost always closes below the open of the latest small up-move first.
+   If that already counts, most pullback entries are cancelled before they fill. *Both readings
+   are tested until Yakitori answers.*
+
 ### Visual convention
 
 In Yakitori's position tool the **green box is the SL zone** and the **grey box is the target

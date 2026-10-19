@@ -109,7 +109,8 @@ src/trading_agent/
   mentor/        rule-based mentor-setup backtester (docs/setup-spec.md): data/ (HistData
                  M1 converter, 5M loader, session mask, 1H/4H resampling), detectors/
                  (swings, liquidity, sweeps, shift, CISD, 4H bias, 1H context, ATR, export),
-                 instruments and price/fill rules
+                 strategy/ (parameters, setup construction, order/position lifecycle),
+                 periods (frozen evaluation periods), instruments and price/fill rules
 ```
 
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,

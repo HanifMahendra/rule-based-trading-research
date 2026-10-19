@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 from trading_agent.mentor.detectors.series import Candles, FloatArray, IntArray
 from trading_agent.mentor.detectors.swings import Swing, SwingSide
@@ -63,6 +64,12 @@ class Levels:
     swings: tuple[Swing, ...]
     through: IntArray
     expiry: IntArray
+    prices: FloatArray
+    confirmed: IntArray
+
+    def active_mask(self, at: int) -> NDArray[np.bool_]:
+        """All levels usable at candle ``at`` (vectorized :meth:`active`)."""
+        return (self.confirmed <= at) & (at < np.minimum(self.through, self.expiry))
 
     def active(self, position: int, at: int) -> bool:
         """Whether level ``position`` is usable at candle ``at`` (confirmed, untouched, alive)."""
@@ -77,7 +84,7 @@ def levels(candles: Candles, swings: Sequence[Swing], eps: float) -> Levels:
     n = len(candles)
     if not swings:
         empty = np.zeros(0, dtype=np.int64)
-        return Levels((), empty, empty)
+        return Levels((), empty, empty, np.zeros(0), empty)
     starts = np.fromiter((s.index + 1 for s in swings), dtype=np.int64, count=len(swings))
     prices = np.fromiter((s.price for s in swings), dtype=np.float64, count=len(swings))
     if swings[0].side is SwingSide.LOW:
@@ -96,4 +103,5 @@ def levels(candles: Candles, swings: Sequence[Swing], eps: float) -> Levels:
         if not advance.any():
             break
         expiry = np.where(advance, ends[row], expiry)
-    return Levels(tuple(swings), np.minimum(through, n), expiry)
+    confirmed = np.fromiter((s.confirmed_index for s in swings), dtype=np.int64, count=len(swings))
+    return Levels(tuple(swings), np.minimum(through, n), expiry, prices, confirmed)

@@ -59,26 +59,26 @@ def test_buy_limit_touch_fills_by_default() -> None:
     assert not buy_limit_filled(low=2000.01, limit=2000.0, spec=SPEC)
 
 
-def test_fill_through_one_tick_needs_price_beyond_the_limit() -> None:
-    assert not buy_limit_filled(low=2000.0, limit=2000.0, spec=SPEC, fill_through_ticks=1)
-    assert buy_limit_filled(low=1999.99, limit=2000.0, spec=SPEC, fill_through_ticks=1)
-    assert not sell_limit_filled(high=2000.0, limit=2000.0, spec=SPEC, fill_through_ticks=1)
-    assert sell_limit_filled(high=2000.01, limit=2000.0, spec=SPEC, fill_through_ticks=1)
+def test_fill_through_needs_price_beyond_the_limit() -> None:
+    assert not buy_limit_filled(low=2000.0, limit=2000.0, spec=SPEC, fill_through=0.01)
+    assert buy_limit_filled(low=1999.99, limit=2000.0, spec=SPEC, fill_through=0.01)
+    assert not sell_limit_filled(high=2000.0, limit=2000.0, spec=SPEC, fill_through=0.01)
+    assert sell_limit_filled(high=2000.01, limit=2000.0, spec=SPEC, fill_through=0.01)
     assert sell_limit_filled(high=2000.0, limit=2000.0, spec=SPEC)
     assert not sell_limit_filled(high=1999.99, limit=2000.0, spec=SPEC)
 
 
 def test_negative_fill_through_fails() -> None:
-    with pytest.raises(ValueError, match="fill_through_ticks"):
-        buy_limit_filled(low=1.0, limit=1.0, spec=SPEC, fill_through_ticks=-1)
+    with pytest.raises(ValueError, match="fill_through"):
+        buy_limit_filled(low=1.0, limit=1.0, spec=SPEC, fill_through=-0.01)
 
 
 def test_take_profit_limits_use_the_same_fill_through_rule() -> None:
     # A long position's TP is a sell limit; a short position's TP is a buy limit (SQ-26).
     assert sell_limit_filled(high=2010.0, limit=2010.0, spec=SPEC)
-    assert not sell_limit_filled(high=2010.0, limit=2010.0, spec=SPEC, fill_through_ticks=1)
-    assert sell_limit_filled(high=2010.01, limit=2010.0, spec=SPEC, fill_through_ticks=1)
-    assert not buy_limit_filled(low=1990.0, limit=1990.0, spec=SPEC, fill_through_ticks=1)
+    assert not sell_limit_filled(high=2010.0, limit=2010.0, spec=SPEC, fill_through=0.01)
+    assert sell_limit_filled(high=2010.01, limit=2010.0, spec=SPEC, fill_through=0.01)
+    assert not buy_limit_filled(low=1990.0, limit=1990.0, spec=SPEC, fill_through=0.01)
 
 
 def test_stops_trigger_on_touch_without_trading_through() -> None:

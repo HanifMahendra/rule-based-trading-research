@@ -1,6 +1,9 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.6 (draft)**, 2026-10-20. v0.6 adds the detector conventions (R-DT1 to
+- Version: **spec v0.7 (draft)**, 2026-10-20. v0.7 adds the 2021–2023 data, the frozen
+  evaluation periods (R-V6), the price-unit fill-through (R-E2a), the owner's defaults for the
+  same-candle shift and the stop anchor, and the state-machine conventions (R-SM1 to R-SM12).
+  v0.6 added the detector conventions (R-DT1 to
   R-DT9) and the price bounds of excluded slots (R-D1f), all PROVISIONAL. v0.5 recorded the owner's answers to SQ-5 to
   SQ-21, replaces Dukascopy with HistData.com (SQ-1), sets the XAUUSD tick size (SQ-27) and adds
   section 12, "Decisions for review". Earlier: v0.4 confirmed the 4H grid (SQ-2) and SQ-26; v0.3
@@ -49,7 +52,8 @@ Framework: TTrades/ICT. (OWNER)
 - **R-D1 (OWNER)** Input is a 5M OHLCV CSV with columns
   `timestamp, open, high, low, close, volume`, stored under the ignored root `data/` directory.
 - **R-D1a (OWNER, SQ-1, revised 2026-10-19)** XAUUSD source: **HistData.com** ASCII M1, bid
-  prices, 2024-01 to the latest month available. It replaces Dukascopy, whose data host is
+  prices, **2021-01** to the latest month available (2021–2023 added on 2026-10-20; they
+  contain no conflicting minutes). It replaces Dukascopy, whose data host is
   blocked by the internet provider's DNS; the owner ruled out bypassing the block. Raw archives
   are kept unmodified under `data/raw/histdata/` with SHA256 hashes in a manifest; nothing in
   `data/` is committed.
@@ -314,6 +318,52 @@ Checked per candle in this order (OWNER):
 - **R-M3 (OWNER, SQ-18)** The structure break is a 5M close above the last confirmed minor swing
   high, confirmed after the fill; the moved SL is effective from the next candle.
 
+### State-machine conventions
+
+- **R-SM1 (PROVISIONAL)** The bias must be bullish at the close of the close-back candle and
+  again at the close of the placement candle (`bias_not_aligned`, `bias_changed`).
+- **R-SM2 (PROVISIONAL)** From the close-back to the placement candle the sweep must stay
+  valid: a close below the **initial** `sweep_low` ends it (`invalidated`), and so does a data
+  hole (`segment_end`).
+- **R-SM3 (PROVISIONAL)** The order is placed at the close of the latest of: the shift candle,
+  the CISD-confirming candle and, with `context_1h = on`, the last 5M candle of the context 1H
+  candle. The context expires when that close is later than the 1H close plus
+  `context_valid_h` hours (`context_expired`).
+- **R-SM4 (OWNER default 2026-10-20, until Yakitori answers YQ-2)** Stop anchor: the **lowest
+  low** from the penetrating candle to the placement candle (a wick below the sweep low before
+  the order widens the stop); variant `sl_anchor = sweep_low`. Invalidation always uses the
+  initial `sweep_low`.
+- **R-SM5 (PROVISIONAL)** TP from `tp_source = 1h`: the nearest 1H intermediate swing high that
+  is active at the last closed 1H candle and has not been traded through by the 5M candles since
+  that close.
+- **R-SM6 (PROVISIONAL)** Rejections at placement: `invalid_risk` (entry not above the stop),
+  `no_atr` (buffer requested before ATR exists), `no_target`, `rr_below_min` (R-O4, after
+  costs). A setup whose decision falls after the end of the data is `undecided`.
+- **R-SM7 (PROVISIONAL)** Order phase, per candle after placement: a data hole cancels
+  (`data_hole`); with `cancel_a = on` a TP touch cancels, even when the limit is touched on the
+  same candle (R-K2); otherwise a touch of the limit fills; then, at the close, b (close below
+  the initial `sweep_low`), c (opposite CISD, per `cancel_c`) and d (4H bias bearish) in this
+  order; e cancels at the close of the `timeout_n`-th candle after placement. Note: for a buy
+  limit above the sweep low, rule b can only act when `fill_through_price > 0`, because a close
+  below the sweep low means the limit was touched first.
+- **R-SM8 (PROVISIONAL)** On the fill candle the stop can be hit (the order of the fill and the
+  low is unknown, so the conservative case is taken); the target cannot.
+- **R-SM9 (PROVISIONAL)** Break-even by structure: a close above the most recent minor swing
+  high confirmed at or after the fill candle's close; by +1R: a high at or above `entry + 1R` on
+  a candle after the fill candle. Effective from the next candle (R-M3).
+- **R-SM10 (PROVISIONAL)** An open position across a data hole: if the hole's bounds are unknown
+  or could reach the stop, the trade exits at the stop (or at the next open if worse), noted
+  `data_hole`; a target is never taken inside a hole. Gap opens follow R-E7.
+- **R-SM11 (PROVISIONAL, YQ-3)** `cancel_c = any` uses every opposite CISD event (R-DT8)
+  confirmed after placement. In-sample evidence (2021-01 to 2025-02-11, default parameters):
+  rule c cancelled 251 of 584 placed orders, more than were filled (228); with `cancel_c = off`,
+  162 of those 251 would have filled. A pullback to the CISD line almost always prints such an
+  event first, so the literal rule removes most pullback entries. Both variants are run until
+  Yakitori explains what counts as a "new bearish CISD".
+- **R-SM12 (PROVISIONAL)** Results per trade: 1R = `entry − stop` at placement; gross R =
+  `(exit − entry) / 1R`; cost R = `(spread + commission) / 1R`; net R = gross R − cost R (R-P4).
+  Each placed setup is simulated on its own; the one-position rule (R-E8) is the engine's.
+
 ### Step 10 — Sessions
 
 - **R-N1 (OWNER)** All sessions. A high-impact US news filter is a later optional variant.
@@ -322,16 +372,16 @@ Checked per candle in this order (OWNER):
 
 - **R-E1 (OWNER)** Signals come only from closed candles.
 - **R-E2 (OWNER)** A buy limit fills if the candle's `low ≤ limit price`.
-- **R-E2a (OWNER, SQ-25)** Fill strictness is a parameter separate from the epsilon:
-  `fill_through_ticks` (default 0 = touch fills; variant 1 tick). A buy limit fills when
-  `low ≤ limit − fill_through_ticks × tick_size` (within epsilon); a sell limit when
-  `high ≥ limit + fill_through_ticks × tick_size`. It applies to entry limits and, per SQ-26,
-  to take-profit exits (a long position's TP is a sell limit).
+- **R-E2a (OWNER, SQ-25, revised 2026-10-20)** Fill strictness is a parameter separate from
+  the epsilon, in **price units**: `fill_through_price ∈ {0, 0.01}` (0 = touch fills; 0.01 =
+  the effective quote step of XAUUSD). A buy limit fills when `low ≤ limit − fill_through_price`
+  (within epsilon); a sell limit when `high ≥ limit + fill_through_price`. It applies to entry
+  limits and, per SQ-26, to take-profit exits (a long position's TP is a sell limit).
 - **R-E3 (OWNER)** If SL and TP are both touched in the same candle, SL is assumed first.
 - **R-E11 (OWNER, SQ-26)** The SL is a stop order: it triggers as soon as price touches it
   (within epsilon), with no trade-through requirement (conservative). Its fill price includes
   `sl_slippage_ticks` of adverse slippage, default 0, reserved for later variants. Measuring
-  slippage in ticks (like `fill_through_ticks`) is an agent choice the owner may change.
+  slippage in ticks is an agent choice the owner may change.
 - **R-E4 (OWNER)** Cost per trade = spread + commission, parameters per instrument.
 - **R-E5 (OWNER)** One active position per instrument.
 - **R-E6 (OWNER, SQ-13)** The fill price is the limit price, even if the candle opens below it
@@ -344,10 +394,10 @@ Checked per candle in this order (OWNER):
   Epsilon = `1e-6` in price units (SQ-25); it only absorbs float noise and must stay below half
   a tick.
 - **R-E10 (OWNER, SQ-25, SQ-27)** `tick_size` is a parameter per instrument. XAUUSD (HistData):
-  **0.001**, derived from the data: all 3,963,744 OHLC values of 2024-01 to 2026-10-16 are
+  **0.001**, derived from the data: all 8,031,288 OHLC values of 2021-01 to 2026-10-16 are
   multiples of 0.001 and the smallest difference between distinct prices is 0.001. Most prices
-  end in 5 or 8 in the third decimal, so the effective quote step is often 0.01; a
-  `fill_through_ticks = 1` variant therefore only requires 0.001 of trade-through.
+  end in 5 or 8 in the third decimal, so the effective quote step is often 0.01; the
+  fill-through variant is therefore set in price units (R-E2a).
 - **R-E8 (OWNER, SQ-19)** While a setup has a pending order or an open position, new setups
   on the same instrument are not taken; they are logged as `skipped_busy`.
 
@@ -369,7 +419,9 @@ Checked per candle in this order (OWNER):
 | `breakeven` | BE trigger | structure | +1R | OWNER |
 | `spread` | Cost per trade, XAUUSD (price units) | 0.30 (placeholder) | 0.20, 0.50 (sensitivity, mandatory) | OWNER (SQ-21) |
 | `commission` | Cost per trade, XAUUSD | 0 (placeholder) | — | OWNER (SQ-21) |
-| `fill_through_ticks` | Ticks price must trade beyond an entry or TP limit | 0 (touch) | 1 | OWNER |
+| `fill_through_price` | Price units beyond an entry or TP limit needed to fill | 0 (touch) | 0.01 | OWNER |
+| `sl_anchor` | Low under which the stop sits | lowest low until the order | sweep low | OWNER (default until Yakitori answers) |
+| `cancel_c` | Cancellation rule c (opposite CISD) | `any` | `off` | PROVISIONAL (Yakitori question YQ-3) |
 | `sl_slippage_ticks` | Adverse slippage on SL stop fills | 0 | later | OWNER (unit: agent) |
 | `tick_size` | Price increment, per instrument | 0.001 (XAUUSD, HistData) | — | OWNER (SQ-27) |
 | `price_epsilon` | Float comparison tolerance (price units) | 1e-6 | — | OWNER |
@@ -417,6 +469,20 @@ is run counts as a trial (section 9).
   criterion on each training window are predeclared (proposal: expectancy in R with a minimum
   trade count).
 - **R-V3b (OWNER, confirmed 2026-10-19)** "25%" is measured in time, not in bars.
+- **R-V6 (OWNER, 2026-10-20, replaces the earlier whole-data split)** Frozen in
+  `configs/mentor/xauusd.toml` before the first run (the loader refuses a boundary that drifts
+  from the rule):
+  - evaluation range: 2021-01-01 to 2026-06-27 inclusive (end 2026-06-28 00:00 UTC exclusive),
+    the clean data before the re-sent minutes;
+  - holdout: the last 25% of that range by time, from **2025-02-12 00:00 UTC** (501 of 2,004
+    days); in-sample: 2021-01-01 to 2025-02-11;
+  - "problem data period": 2026-06-28 to the end of the data, in neither in-sample nor holdout,
+    reported separately;
+  - degraded data: 2023-01-23 to 2023-07-28 (the HistData 2023 file misses about four whole
+    hours per day from February to July), kept in-sample but flagged in every report;
+  - a setup belongs to the period of its order placement time (PROVISIONAL).
+  Reason: no backtest had run yet, so the boundary could still be moved without contaminating
+  the holdout.
 - **R-V4 (OWNER, `RULES.md` rule 17)** No result is called edge unless it passes the edge gate.
 - **R-V5 (OWNER, SQ-22)** Reports are in R. The edge comparison is a **random-entry baseline
   with identical exit rules** (same SL, TP, BE and cancellation logic). Until the owner makes a
@@ -459,6 +525,16 @@ Open:
 - **SQ-22** The final edge-gate form (owner decision before any edge claim).
 - **SQ-28** US30 data source (when US30 starts).
 
+Questions for Yakitori (asked by the owner; defaults apply until answered):
+
+- **YQ-1** Can the sweep candle itself also be the shift candle? Default: yes. Frequency in
+  sample: 84 of 2,976 setups that reached a shift (2.8%).
+- **YQ-2** A lower wick after the sweep but before the order (no close below the sweep low):
+  stop under that lower low, or under the original sweep low? Default: under the lowest low
+  (R-SM4). Frequency: 114 of 584 placed orders (19.5%); median extra risk 17%.
+- **YQ-3** Which "new bearish CISD" cancels a pending buy limit? Any close below the open of the
+  latest bullish run cancels most pullback entries (R-SM11).
+
 ## 12. Decisions for review (PROVISIONAL)
 
 Technical decisions taken by the implementing agent under the owner's working rule of
@@ -487,7 +563,9 @@ Technical decisions taken by the implementing agent under the owner's working ru
 | R-O4 | R:R after costs = `(TP − entry − cost) / (entry − SL + cost)` | Costs reduce the reward and enlarge the risk of a filled trade |
 | R-O5 | Order placed at the close of the completing candle, active from the next | Closed-candle rule (R-E1) |
 | R-C2 | `doji_rule = body_10pct` variant | Owner variant, threshold provisional |
-| R-E11 | SL slippage measured in ticks | Same unit as `fill_through_ticks` |
+| R-E11 | SL slippage measured in ticks | Instrument-independent count; can be changed |
+| R-SM1–R-SM12 | State-machine conventions (bias checks, validity while waiting, placement time, 1H TP, rejections, order/position per candle, fill candle, break-even, holes, rule c variants, R definitions) | Literal readings of the owner's steps 1–9 with conservative choices where the order of events inside a candle is unknown |
+| R-V6 | A setup belongs to the period of its order placement | The decision to trade is made then |
 | R-P2, R-P4 | Trade-log fields and metric conventions (1R = initial risk, BE exits as own category) | Needed to make every number in the report reproducible |
 | R-V3a | Frozen holdout boundary, flag-guarded holdout runs, predeclared grid and selection rule | Prevents tuning on the holdout |
 | R-Q2 | Future-mutation and prefix-equivalence tests for every detector | Project rule for temporal code |

@@ -31,5 +31,5 @@ XAUUSD_HISTDATA = InstrumentSpec(symbol="XAUUSD", tick_size=0.001)
 """XAUUSD from HistData.com M1 bid (SQ-27, 2026-10-19). Evidence from all 3,963,744 OHLC values
 (990,936 raw M1 rows, 2024-01 to 2026-10-16): every price is a multiple of 0.001 (three
 decimals) and the smallest difference between distinct prices is 0.001. Most prices end in 5 or
-8 in the third decimal, so the effective quote step is often 0.01; ``fill_through_ticks=1`` is
-therefore only 0.001."""
+8 in the third decimal, so the effective quote step is often 0.01; the fill-through variant is
+therefore set in price units (``fill_through`` 0.01, owner decision 2026-10-20)."""
