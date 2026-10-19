@@ -97,6 +97,12 @@ def build_parser() -> argparse.ArgumentParser:
     histdata.add_argument("sources", type=Path, nargs="+", help="HistData .zip or .csv files")
     histdata.add_argument("--output", type=Path, required=True, help="New 5M CSV path")
     histdata.add_argument("--calendar", choices=CALENDAR_CHOICES, default="metals")
+    detect = subparsers.add_parser(
+        "mentor-detect", help="Export the detector chain per sweep (CSV) for visual checks"
+    )
+    _add_mentor_data_arguments(detect)
+    detect.add_argument("--slot-bounds", type=Path, help="<5M CSV>.uncertain.csv from HistData")
+    detect.add_argument("--output", type=Path, required=True, help="New CSV path")
     return parser
 
 
@@ -185,7 +191,7 @@ def main() -> None:
                 provider, symbol, start, args.end, snapshot, calendar=calendar, now=now
             )
             _log_ingested(logger, result, snapshot)
-    elif args.command in ("mentor-load", "mentor-verify-htf"):
+    elif args.command in ("mentor-load", "mentor-verify-htf", "mentor-detect"):
         _run_mentor_data_command(args)
     elif args.command == "mentor-histdata":
         from trading_agent.mentor.data.histdata import convert_histdata
@@ -231,6 +237,29 @@ def _run_mentor_data_command(args: argparse.Namespace) -> None:
         timestamp_format=args.timestamp_format,
     )
     grid = SessionGrid(anchor=args.grid_anchor, timezone=args.grid_timezone)
+    if args.command == "mentor-detect":
+        from trading_agent.mentor.data.histdata import read_slot_bounds
+        from trading_agent.mentor.detectors import candles_from_bars, candles_from_htf
+        from trading_agent.mentor.detectors.export import DetectorParams, detection_report
+
+        bounds = read_slot_bounds(args.slot_bounds) if args.slot_bounds else None
+        report = detection_report(
+            candles_from_bars(bars, bounds),
+            candles_from_htf(resample(bars, Timeframe.H4, grid=grid)),
+            candles_from_htf(resample(bars, Timeframe.H1, grid=grid)),
+            DetectorParams(grid=grid),
+        )
+        with args.output.open("x", encoding="utf-8", newline="") as handle:
+            report.to_csv(handle, index=False)
+        by_type = (report["side"] + "/" + report["sweep_type"]).value_counts().sort_index()
+        summary = {
+            "output": str(args.output),
+            "sweeps": len(report),
+            "by_side_and_type": {str(key): int(n) for key, n in by_type.items()},
+            "aligned_with_bias": int(report["aligned"].astype(bool).sum()),
+        }
+        print(json.dumps(summary, indent=2))
+        return
     if args.command == "mentor-load":
         candles = tuple(resample(bars, tf, grid=grid) for tf in (Timeframe.H1, Timeframe.H4))
         print(json.dumps(load_summary(bars, candles), indent=2))

@@ -1,5 +1,31 @@
 # Architecture Decision Log
 
+## 2026-10-20 — Mentor backtester stage 3: detectors (spec v0.6)
+
+**Context:** Stage 3 of the rule-based backtester, under the owner's working mode (technical
+decisions by the implementing agent, marked PROVISIONAL).
+
+**Chosen approach:** `mentor/detectors/` holds pure, causal detectors on positional candle
+arrays: candle direction and minor/intermediate swings, liquidity levels with first
+trade-through indices (sparse table plus binary lifting), TS/TBS sweeps, shift, setup CISD and
+generic CISD events, 4H bias, 1H context and Wilder ATR. Shorts run the long logic on mirrored
+prices. Unexpected data holes split the series into segments that no pattern spans; liquidity
+levels expire at a hole unless the hole's recorded price bounds prove they were untouched
+(`<5M CSV>.uncertain.csv`, written by the HistData converter). `sia mentor-detect` exports one
+row per sweep with its bias, context, shift and CISD for visual checks.
+
+**Verification:** unit tests per detector on small synthetic candles, a brute-force check of
+the trade-through search, mirror symmetry, and prefix equivalence on random walks (events known
+by a cut are identical with or without the later data). On the real data (2024-01 to 2026-10):
+10,456 sweeps (8,000 TBS, 2,456 TS), 4,966 aligned with the 4H bias. On 2026-09-30 the detectors
+reproduce Yakitori's XAUUSD plan within the feed offset (sweep low 4,182.405 vs 4,183.2, CISD
+4,188.445 vs 4,189.4, TP 4,202.045 vs 4,202.4); that setup was invalidated in HistData before a
+shift (`docs/mentor-notes.md`, validation log).
+
+**Consequences:** Data quality from June 2026 limits the holdout: re-sent minutes split July
+and September 2026 into more than 100 segments each, so far fewer patterns are found there. The
+spec's section 12 lists the new PROVISIONAL decisions R-D1f and R-DT1 to R-DT9.
+
 ## 2026-10-19 — HistData source, detector answers and new working mode (spec v0.5)
 
 **Context:** The owner pushed the reviewed history (remote `main` = `db6c8c6`), replaced the

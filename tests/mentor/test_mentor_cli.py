@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -91,3 +92,29 @@ def test_mentor_verify_htf_reports_and_fails_on_mismatch(
         main()
     assert exit_info.value.code == 1
     assert not json.loads(capsys.readouterr().out)["all_within_tolerance"]
+
+
+def test_mentor_detect_exports_a_new_csv(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    bars: BarFactory,
+    csv_writer: CsvWriter,
+) -> None:
+    source = bars("2024-01-08 00:00", "2024-01-10 00:00")
+    noise = np.cumsum(np.random.default_rng(5).normal(0, 0.8, len(source)))
+    for column in ("open", "high", "low", "close"):
+        source[column] = source[column] + noise
+    path = csv_writer(source, tmp_path / "xauusd.csv")
+    output = tmp_path / "detections.csv"
+    argv = ["mentor-detect", str(path), "--source-timezone", "UTC", "--output", str(output)]
+
+    summary = _run(monkeypatch, capsys, *argv)
+
+    frame = pd.read_csv(output)
+    assert summary["sweeps"] == len(frame) > 0
+    assert set(frame["side"]) <= {"long", "short"}
+    assert {"penetration_wib", "sweep_extreme", "shift_outcome", "cisd_level"} <= set(frame.columns)
+    monkeypatch.setattr("sys.argv", ["sia", *argv])
+    with pytest.raises(FileExistsError):
+        main()

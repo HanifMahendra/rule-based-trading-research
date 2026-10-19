@@ -16,6 +16,9 @@ conflicting minute is dropped and the whole 5M slot containing it is excluded: n
 built from doubtful data, and the hole is reported as an unexpected gap (so the 1H/4H candles
 around it are incomplete and never signal). Distinct rows that are merely out of order are
 sorted and counted. Exact duplicates are left to the loader, which removes and reports them.
+For every excluded slot the lowest and highest price that any version of its minutes reached
+is written to ``<output>.uncertain.csv`` (R-D1f); detectors use these bounds only to decide
+whether a liquidity level certainly survived the hole.
 """
 
 from __future__ import annotations
@@ -109,6 +112,26 @@ def drop_conflicting_minutes(
     return cleaned, dropped, reordered
 
 
+def slot_bounds(
+    raw: pd.DataFrame, excluded_slots: tuple[pd.Timestamp, ...]
+) -> pd.DataFrame:
+    """Lowest low and highest high over every row (all versions) inside each excluded slot."""
+    if not excluded_slots:
+        return pd.DataFrame(columns=["slot", "possible_low", "possible_high"])
+    slot = raw["timestamp"].dt.floor(BAR_FREQ)
+    inside = raw[slot.isin(list(excluded_slots))].assign(
+        slot=slot,
+        low=lambda f: pd.to_numeric(f["low"], errors="raise"),
+        high=lambda f: pd.to_numeric(f["high"], errors="raise"),
+    )
+    bounds: pd.DataFrame = (
+        inside.groupby("slot", sort=True)
+        .agg(possible_low=("low", "min"), possible_high=("high", "max"))
+        .reset_index()
+    )
+    return bounds
+
+
 def validate_histdata_m1(frame: pd.DataFrame, calendar: MarketCalendar) -> ValidatedBars:
     """Apply the loader's validation (R-D5, R-D5a) to M1 bars whose times are already UTC."""
     return validate_bars(frame, bar=M1, source_timezone="UTC", calendar=calendar, source="histdata")
@@ -167,10 +190,12 @@ def convert_histdata(
     Never overwrites: both the CSV and ``<output>.manifest.json`` must not exist yet.
     """
     manifest_path = output.with_suffix(".manifest.json")
-    for target in (output, manifest_path):
+    uncertain_path = output.with_suffix(".uncertain.csv")
+    for target in (output, manifest_path, uncertain_path):
         if target.exists():
             raise FileExistsError(f"{target} exists; derived data is never overwritten")
-    cleaned, conflicting, reordered = drop_conflicting_minutes(read_histdata_m1(paths))
+    raw = read_histdata_m1(paths)
+    cleaned, conflicting, reordered = drop_conflicting_minutes(raw)
     m1 = validate_histdata_m1(cleaned, calendar)
     excluded: tuple[pd.Timestamp, ...] = ()
     if conflicting:
@@ -180,6 +205,11 @@ def convert_histdata(
     rendered = five.assign(timestamp=five["timestamp"].map(lambda ts: ts.isoformat()))
     with output.open("x", encoding="utf-8", newline="") as handle:
         rendered.to_csv(handle, index=False)
+    bounds = slot_bounds(raw, excluded)
+    with uncertain_path.open("x", encoding="utf-8", newline="") as handle:
+        bounds.assign(slot=bounds["slot"].map(lambda ts: ts.isoformat())).to_csv(
+            handle, index=False
+        )
     report = m1.report
     manifest = {
         "source": "HistData.com ASCII M1, bid",
@@ -193,6 +223,7 @@ def convert_histdata(
         "m1_conflicting_minutes_dropped": len(conflicting),
         "m1_rows_reordered": reordered,
         "excluded_5m_slots": [ts.isoformat() for ts in excluded],
+        "excluded_slot_bounds": uncertain_path.name,
         "m1_first_open_utc": report.first_open.isoformat(),
         "m1_last_open_utc": report.last_open.isoformat(),
         "bars_5m": len(five),
@@ -201,3 +232,10 @@ def convert_histdata(
     with manifest_path.open("x", encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2)
     return HistDataConversion(output, report, len(five), partial, conflicting, excluded, reordered)
+
+
+def read_slot_bounds(path: Path) -> pd.DataFrame:
+    """Read ``<output>.uncertain.csv`` written by :func:`convert_histdata`."""
+    frame = pd.read_csv(path)
+    frame["slot"] = pd.to_datetime(frame["slot"], utc=True)
+    return frame

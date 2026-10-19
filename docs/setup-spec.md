@@ -1,6 +1,7 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.5 (draft)**, 2026-10-19. v0.5 records the owner's answers to SQ-5 to
+- Version: **spec v0.6 (draft)**, 2026-10-20. v0.6 adds the detector conventions (R-DT1 to
+  R-DT9) and the price bounds of excluded slots (R-D1f), all PROVISIONAL. v0.5 recorded the owner's answers to SQ-5 to
   SQ-21, replaces Dukascopy with HistData.com (SQ-1), sets the XAUUSD tick size (SQ-27) and adds
   section 12, "Decisions for review". Earlier: v0.4 confirmed the 4H grid (SQ-2) and SQ-26; v0.3
   SQ-24/SQ-25; v0.2 SQ-1 to SQ-4 and SQ-22.
@@ -73,6 +74,11 @@ Framework: TTrades/ICT. (OWNER)
   around them incomplete (no signals). Distinct rows that are merely out of order are sorted
   (2 rows). Exact duplicates (60 minutes each at the EU end of summer time in 2024 and 2025) are
   removed by the loader.
+- **R-D1f (PROVISIONAL)** For every excluded slot the converter writes the lowest low and the
+  highest high reached by any version of its minutes to `<5M CSV>.uncertain.csv`. Detectors use
+  these bounds only to decide whether a liquidity level certainly survived the hole (R-DT3);
+  no bar is ever rebuilt from them. Only 48 of the 460 slots would be identical under every
+  combination of versions, so rebuilding bars was rejected.
 - **R-D1e (PROVISIONAL)** On the Sunday when EU summer time starts, the source clock skips raw
   19:00-19:59 (2024-03-31, 2025-03-30, 2026-03-29). With R-D1b this is a one-hour hole at
   19:00 New York; the week-opening 4H candle is then incomplete (24 of 36 bars) and gives no
@@ -161,6 +167,43 @@ All price comparisons use `eps` = `price_epsilon` (R-E9).
 - **R-S4 (PROVISIONAL)** An intermediate swing is confirmed when the next minor swing of the
   same kind is confirmed: `confirmed_at = confirmed_at(next minor swing)`. Reason: whether it is
   higher than the next one cannot be known earlier.
+
+### Detector conventions (PROVISIONAL)
+
+- **R-DT1** An unexpected data hole (a gap with missing bars while the calendar is open) splits
+  the series into segments. No pattern spans two segments: pivots, intermediate swings (their
+  three minor swings), bearish runs for the CISD, the TS close-back window, the shift search and
+  the bias. Weekends and the daily break are expected closures and do not split. Reason: candles
+  across a hole are not consecutive, and what happened inside it is unknown.
+- **R-DT2** Short setups are the long logic applied to mirrored candles (prices negated, highs
+  and lows swapped, hole bounds swapped). One code path for both directions; tests check the
+  symmetry.
+- **R-DT3** A liquidity level is active at candle `t` when it is confirmed by `t`, no candle after
+  its anchor has traded through it (`low < level - eps` for SSL) up to `t`, and it has not
+  expired. It expires at the first hole after its anchor, unless the hole's price bounds
+  (R-D1f) show that the missing bars could not have traded through it; holes without bounds
+  (outages, holidays) always expire it. A level traded through before its confirmation is never
+  active. Sweptness is computed once per level (first trade-through index) and only compared with
+  `t`, which keeps it causal.
+- **R-DT4** A sweep at candle `t` refers to the highest SSL that `t` trades through first (the
+  nearest below price); every level `t` trades through is consumed. The level must be confirmed
+  by the close of `t - 1`. A TS whose close-back window runs past the end of the data is
+  undecided (neither a sweep nor a failure); a TS without close-back is recorded as failed.
+- **R-DT5** The shift search starts at the close-back candle (a single candle may sweep and
+  shift) and covers `shift_timeout` further candles. On each candle the invalidation (close below
+  `sweep_low`) is checked before the shift. `sweep_low` is fixed when the sweep completes; a
+  later wick below it without a close below does not move it.
+- **R-DT6** An incomplete 4H candle neither forms swings nor changes the bias. A 4H data hole
+  resets the bias to neutral and forgets the swing levels. A candle that would break both ways
+  keeps the state.
+- **R-DT7** ATR is Wilder's RMA of the true range (TradingView `ta.atr`): seeded with the mean
+  of the first 14 true ranges; the first true range is `high - low`.
+- **R-DT8** The setup CISD is confirmed by the first close above `cisd_level` from the
+  sweep-low candle on (that candle itself may confirm), within the shift window. Generic CISD
+  events (cancellation rule c, mirrored): for each completed run, the first later close beyond
+  the open of its first candle; each run fires once; the reference is the latest completed run.
+- **R-DT9** The 1H context needs the context candle and its predecessor to be complete and
+  adjacent (one segment).
 
 ## 5. Setup steps (long)
 
@@ -427,6 +470,16 @@ Technical decisions taken by the implementing agent under the owner's working ru
 | R-D1c | M1→5M aggregation in a separate converter; partial 5M bars kept | One input format for the loader; minutes without quotes are not data loss |
 | R-D1d | Conflicting re-sent minutes dropped with their whole 5M slot | Which copy is right cannot be known; no bar is built from doubtful data |
 | R-D1e | EU summer-time Sunday: one-hour hole, week-opening candle incomplete | Keeps the 18:00 New York open consistent with every other Sunday |
+| R-D1f | Price bounds of excluded slots used only for liquidity expiry | Recovers levels that certainly survived a hole without inventing bars |
+| R-DT1 | Patterns never span an unexpected data hole | Candles across a hole are not consecutive |
+| R-DT2 | Shorts = long logic on mirrored prices | One code path, symmetric by construction |
+| R-DT3 | Level expiry at holes unless bounds prove it untouched | What happened in a hole is unknown |
+| R-DT4 | Multi-level take refers to the highest level; undecided TS at data end | Nearest liquidity; causality |
+| R-DT5 | Shift search from the close-back candle; invalidation first; fixed `sweep_low` | Literal reading of R-W3 and R-H2 |
+| R-DT6 | Incomplete 4H candles cannot change bias; 4H hole resets to neutral | R-D8; unknown state after a hole |
+| R-DT7 | ATR = Wilder RMA | Matches the charting platform the mentor uses |
+| R-DT8 | CISD confirmation from the sweep-low candle; generic CISD once per run | Literal reading of R-I1/R-I2 |
+| R-DT9 | 1H context needs two complete adjacent 1H candles | R-D8 |
 | R-S4 | Intermediate swing confirmed with the next minor swing of the same kind | Earliest moment the comparison can be known |
 | R-X2 | `context_valid_h` = 2 | Owner default, value provisional |
 | R-H2 | `shift_timeout` = 36 | Owner default, value provisional |
@@ -438,6 +491,7 @@ Technical decisions taken by the implementing agent under the owner's working ru
 | R-P2, R-P4 | Trade-log fields and metric conventions (1R = initial risk, BE exits as own category) | Needed to make every number in the report reproducible |
 | R-V3a | Frozen holdout boundary, flag-guarded holdout runs, predeclared grid and selection rule | Prevents tuning on the holdout |
 | R-Q2 | Future-mutation and prefix-equivalence tests for every detector | Project rule for temporal code |
+| Data | Data quality June–October 2026: re-sent minutes split the 5M series into many segments (July 118, September 106, against 2–4 in other months), so bias-aligned sweeps per month fall (July 49, against about 90–260 in other months). These months are in the holdout; its sample is smaller and may be biased toward quieter days | Reported, not hidden; a cleaner source for this period or a later re-download would remove it |
 | Data | US holiday early closes and Good Friday are not in the metals calendar | They appear as unexpected gaps; affected 1H/4H candles are incomplete and give no signal; the calendar is unchanged |
 
 ## Appendix A — Owner's original wording (Indonesian, verbatim)

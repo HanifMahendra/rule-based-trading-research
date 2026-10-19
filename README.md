@@ -134,6 +134,14 @@ validates them, converts the source clock to UTC and writes a 5M CSV with a prov
     --source-timezone UTC --reference-timezone Asia/Jakarta --tolerance 0.5
 ```
 
+Stage 3 (detectors) is implemented. Export the detector chain per sweep (bias, context, shift,
+CISD) for a visual check against the charts:
+
+```powershell
+.venv/Scripts/sia mentor-detect data/xauusd_5m.csv --source-timezone UTC `
+    --slot-bounds data/xauusd_5m.uncertain.csv --output artifacts/mentor/detections.csv
+```
+
 Other CSV sources with timestamps such as `08.01.2024 00:00:00.000` need
 `--timestamp-format "%d.%m.%Y %H:%M:%S.%f"`. Flat zero-volume bars inside calendar-closed
 windows are dropped and counted; a bar that moves while the calendar says closed fails the load,

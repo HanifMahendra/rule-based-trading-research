@@ -54,6 +54,23 @@ Files 1–3 are Yakitori's charts; files 4–6 are the continuation of those cha
   shift level in this plan comes from a swing high that formed **before** the sweep low, which
   is why the shift rule uses the last confirmed minor swing high at each candle (spec R-H2).
 
+### Validation log (detectors, 2026-10-20)
+
+XAUUSD 2026-09-30, HistData 5M (`sia mentor-detect`, artifacts not committed). Yakitori's plan
+levels are OANDA prices; HistData runs about 0.8–1.0 lower here.
+
+| Item | Yakitori's plan (OANDA) | Detector (HistData) |
+|---|---|---|
+| Sweep low / SL | 4,183.2 | TBS of the SSL 4,182.845 at 17:45 WIB, sweep low 4,182.405 |
+| CISD / entry | 4,189.4 | 4,188.445 |
+| TP (external range) | 4,202.4 | nearest unswept 5M intermediate high 4,202.045 (15:35 WIB) |
+
+In HistData that setup was **invalidated** at 18:05 WIB (close 4,180.055 below the sweep low)
+before any shift. A deeper TS sweep followed (18:15 WIB, low 4,176.155, shift 18:40 WIB, CISD
+4,179.945) with the same TP 4,202.045, which price reached at 19:30 WIB without first returning
+to the entry. The 4H bias turned bullish at 16:00 WIB that day (it had been reset to neutral by
+a data hole on 2026-09-28). Whether Yakitori's OANDA trade filled cannot be told from HistData.
+
 ### Visual convention
 
 In Yakitori's position tool the **green box is the SL zone** and the **grey box is the target

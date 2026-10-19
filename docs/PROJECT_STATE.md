@@ -5,7 +5,8 @@ Last updated: 2026-10-19 (Asia/Jakarta)
 ## Current phase
 
 **Rule-based backtester for the mentor's setup, no ML** (`docs/decisions/001`, 2026-10-19).
-Stages 1 (spec v0.5) and 2 (data) are done; stage 3 (detectors) is next. Data: HistData.com
+Stages 1 (spec v0.6), 2 (data) and 3 (detectors) are done; stage 4 (state machine) is next,
+after the owner's review of stage 3. Data: HistData.com
 XAUUSD M1 bid 2024-01 to 2026-10-16, converted to 197,570 UTC 5M bars (`data/xauusd_5m.csv`,
 not committed). The 4H grid is confirmed against TradingView and on the real candles. Remote
 `main` was pushed at `db6c8c6`; later commits are local.
@@ -90,8 +91,8 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 ## Test status
 
 - Ruff: passed.
-- Mypy strict mode: passed for 44 source files.
-- Pytest: 270 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
+- Mypy strict mode: passed for 52 source files.
+- Pytest: 305 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
   hard-link branch cannot run on Windows); mentor loader, prices and instruments 100%,
   resample 98% (two defensive guards unreachable with validated input).
 - Mentor stage 2: column/timezone/offset/DST/grid/duplicate/order/OHLC validation, gap

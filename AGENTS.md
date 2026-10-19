@@ -107,8 +107,9 @@ src/trading_agent/
   governance.py  dataset tiers and the fail-closed data-use guard
   db/            dormant PostgreSQL schema (Alembic migrations)
   mentor/        rule-based mentor-setup backtester (docs/setup-spec.md): data/ (HistData
-                 M1 converter, 5M loader, session mask, 1H/4H resampling), instruments and
-                 price/fill rules
+                 M1 converter, 5M loader, session mask, 1H/4H resampling), detectors/
+                 (swings, liquidity, sweeps, shift, CISD, 4H bias, 1H context, ATR, export),
+                 instruments and price/fill rules
 ```
 
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,

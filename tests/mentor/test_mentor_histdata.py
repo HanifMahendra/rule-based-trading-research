@@ -15,8 +15,10 @@ from trading_agent.mentor.data.histdata import (
     convert_histdata,
     histdata_clock_to_utc,
     read_histdata_m1,
+    read_slot_bounds,
     validate_histdata_m1,
 )
+from trading_agent.mentor.detectors import candles_from_bars
 
 
 def _to_histdata_clock(utc: pd.DatetimeIndex) -> pd.Series:
@@ -144,7 +146,7 @@ def test_conflicting_resent_minutes_are_dropped_with_their_5m_slot(tmp_path: Pat
     # The source re-sends 10:07 later with different values (a conflict), repeats 10:12 exactly
     # (harmless; removed by the loader) and swaps 10:15 and 10:16 (distinct rows out of order).
     fields = lines[7].split(";")
-    resent_0707 = ";".join([fields[0], "1999.000000", *fields[2:]])
+    resent_0707 = ";".join([fields[0], "1999.000000", fields[2], "1998.500000", *fields[4:]])
     rows = [*lines[:9], resent_0707, *lines[9:13], lines[12], *lines[13:15]]
     rows += [lines[16], lines[15], *lines[17:]]
     output = tmp_path / "out.csv"
@@ -161,3 +163,13 @@ def test_conflicting_resent_minutes_are_dropped_with_their_5m_slot(tmp_path: Pat
     manifest = json.loads(output.with_suffix(".manifest.json").read_text(encoding="utf-8"))
     assert manifest["m1_conflicting_minutes_dropped"] == 1
     assert manifest["excluded_5m_slots"] == ["2024-01-08T10:05:00+00:00"]
+    bounds = read_slot_bounds(output.with_suffix(".uncertain.csv"))
+    assert list(bounds["slot"]) == [pd.Timestamp("2024-01-08 10:05", tz="UTC")]
+    # The lowest version of 10:07 reached 1998.5; the highest high is minute 10:09's.
+    assert bounds["possible_low"].iloc[0] == 1998.5
+    assert bounds["possible_high"].iloc[0] == pytest.approx(2000.0 + 9 * 0.01 + 0.02)
+    candles = candles_from_bars(loaded, bounds)
+    after_hole = loaded.frame["timestamp"] == pd.Timestamp("2024-01-08 10:10", tz="UTC")
+    row = int(np.flatnonzero(after_hole)[0])
+    assert candles.hole_low[row] == 1998.5
+    assert np.isnan(candles.hole_low[row - 1])
