@@ -96,6 +96,8 @@ src/trading_agent/
   ml/            research-only examples, purged folds, LR/RF/XGBoost, diagnostics
   governance.py  dataset tiers and the fail-closed data-use guard
   db/            dormant PostgreSQL schema (Alembic migrations)
+  mentor/        rule-based mentor-setup backtester (docs/setup-spec.md); so far data/:
+                 5M CSV loader, session mask, 1H/4H resampling, TradingView OHLC comparison
 ```
 
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,

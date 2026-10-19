@@ -1,5 +1,32 @@
 # Architecture Decision Log
 
+## 2026-10-19 — Mentor backtester stage 2: 5M loader and 1H/4H resampling
+
+**Context:** Owner approved the module plan (`src/trading_agent/mentor/`) and answered SQ-1 to
+SQ-4: Dukascopy XAUUSD 5M bid in UTC; TradingView forex/metals grid anchored at 17:00 New York;
+incomplete higher-timeframe candles never signal; 25% holdout and 6/2-month walk-forward.
+
+**Chosen approach:** `mentor/data/loader.py` validates a 5M CSV fail-closed (spec R-D5): an
+explicit source timezone, offset/no-offset mixing rejected, DST-ambiguous local times rejected,
+5-minute grid, exact duplicates removed and reported, conflicting duplicates and disorder
+rejected, exact OHLC sanity checks. Gaps are reported, never filled, and classified against the
+market calendar. Bars inside calendar-closed windows fail the load unless explicitly dropped
+(SQ-24). `sessions.open_mask` evaluates the calendar once per UTC hour, which is exact for
+`WeeklyOtcCalendar` because every schedule edge is a whole New York hour (tested against
+per-instant `is_open` across both DST changes and the holiday closures).
+`mentor/data/resample.py` assigns each bar to a candle by New York wall-clock minutes since the
+anchor, so the UTC grid follows daylight saving time. A candle is complete when its bar count
+equals the calendar's expected count; buckets with expected bars but no data are listed as
+missing, never fabricated. `compare_with_reference` and `sia mentor-verify-htf` compare candles
+with OHLC values copied from TradingView; `sia mentor-load` prints a JSON summary in UTC and WIB.
+
+**Alternatives considered:** Per-instant calendar calls (about 19 µs each, roughly 20 s for ten
+years); emitting NaN rows for missing candles; silently dropping closed-session bars.
+
+**Consequences:** No new dependency. Verified on synthetic data only; the real CSV and the
+TradingView comparison are pending. Loader sanity checks compare raw values exactly; the
+owner's epsilon rule (R-E9) applies from the detector stage on.
+
 ## 2026-10-19 — CLAUDE.md is local only; unpushed history rewritten
 
 **Context:** The owner decided that `CLAUDE.md` must never be on GitHub. It was tracked in three

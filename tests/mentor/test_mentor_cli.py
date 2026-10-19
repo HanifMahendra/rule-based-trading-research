@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from trading_agent.cli import main
+
+BarFactory = Callable[[str, str], pd.DataFrame]
+CsvWriter = Callable[[pd.DataFrame, Path], Path]
+
+
+def _run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], *argv: str) -> dict:
+    monkeypatch.setattr("sys.argv", ["sia", *argv])
+    main()
+    return json.loads(capsys.readouterr().out)  # type: ignore[no-any-return]
+
+
+def test_mentor_load_prints_summary(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    bars: BarFactory,
+    csv_writer: CsvWriter,
+) -> None:
+    source = bars("2024-01-08 10:00", "2024-01-09 02:00")
+    source = source[source["timestamp"] != pd.Timestamp("2024-01-08 15:00", tz="UTC")]
+    path = csv_writer(source, tmp_path / "xauusd.csv")
+
+    summary = _run(monkeypatch, capsys, "mentor-load", str(path), "--source-timezone", "UTC")
+
+    assert summary["rows_loaded"] == len(source)
+    assert summary["first_open_utc"] == "2024-01-08T10:00:00+00:00"
+    assert summary["first_open_wib"] == "2024-01-08T17:00:00+07:00"
+    assert summary["gaps_expected"] == 1  # daily break
+    assert summary["gaps_unexpected"] == 1
+    assert summary["unexpected_gaps"][0]["start_utc"] == "2024-01-08T15:00:00+00:00"
+    assert summary["candles"]["4h"]["grid_anchor"] == "17:00"
+    assert summary["candles"]["4h"]["incomplete"] == 1  # the 14:00 UTC candle
+    assert summary["candles"]["1h"]["incomplete"] == 1
+    assert summary["closed_session_bars_dropped"] == 0
+
+
+def test_mentor_verify_htf_reports_and_fails_on_mismatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    bars: BarFactory,
+    csv_writer: CsvWriter,
+) -> None:
+    source = bars("2024-01-08 10:00", "2024-01-08 14:00")
+    path = csv_writer(source, tmp_path / "xauusd.csv")
+    reference = tmp_path / "tradingview.csv"
+    ohlc = [source["open"].iloc[0], source["high"].max(), source["low"].min()]
+    pd.DataFrame(
+        {
+            "timestamp": ["2024-01-08 17:00"],
+            "open": [ohlc[0]],
+            "high": [ohlc[1]],
+            "low": [ohlc[2]],
+            "close": [source["close"].iloc[-1]],
+        }
+    ).to_csv(reference, index=False)
+    argv = [
+        "mentor-verify-htf",
+        str(path),
+        str(reference),
+        "--source-timezone",
+        "UTC",
+        "--reference-timezone",
+        "Asia/Jakarta",
+        "--tolerance",
+        "0.01",
+    ]
+
+    result = _run(monkeypatch, capsys, *argv)
+
+    assert result["all_within_tolerance"]
+    assert result["candles"][0]["open_time_utc"] == "2024-01-08T10:00:00+00:00"
+    assert result["candles"][0]["complete"]
+
+    pd.DataFrame(
+        {"timestamp": ["2024-01-08 17:00"], "open": [1.0], "high": [1.0], "low": [1.0],
+         "close": [1.0]}
+    ).to_csv(reference, index=False)
+    monkeypatch.setattr("sys.argv", ["sia", *argv])
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+    assert exit_info.value.code == 1
+    assert not json.loads(capsys.readouterr().out)["all_within_tolerance"]

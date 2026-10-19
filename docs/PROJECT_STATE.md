@@ -5,9 +5,11 @@ Last updated: 2026-10-19 (Asia/Jakarta)
 ## Current phase
 
 **Rule-based backtester for the mentor's setup, no ML** (`docs/decisions/001`, 2026-10-19).
-Stage 1 of 6 (specification) is drafted in `docs/setup-spec.md` with open questions SQ-1 to
-SQ-23. Nothing of the backtester is implemented. Owner checkpoint: approval of the module plan
-and answers to SQ-1 to SQ-4 before the loader.
+Stage 1 (specification, `docs/setup-spec.md` v0.2) and stage 2 (5M CSV loader and 1H/4H
+resampling, `src/trading_agent/mentor/data/`) of 6 are done. Stage 2 is verified on synthetic
+data only: no Dukascopy XAUUSD CSV is present yet, and the 17:00 New York grid still awaits the
+owner's TradingView 4H OHLC comparison. Owner checkpoint: review of stage 2, then the
+detector-stage questions SQ-5 to SQ-12 (and SQ-24, SQ-25).
 
 > **Superseded by docs/decisions/001**: the paragraph below describes the state before the
 > pivot. The Step 8 design is no longer awaiting approval, and the five-instrument target no
@@ -89,9 +91,15 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 ## Test status
 
 - Ruff: passed.
-- Mypy strict mode: passed for 35 source files.
-- Pytest: 180 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
-  hard-link branch cannot run on Windows).
+- Mypy strict mode: passed for 41 source files.
+- Pytest: 239 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
+  hard-link branch cannot run on Windows); mentor loader 100%, resample 98% (two defensive
+  guards unreachable with validated input).
+- Mentor stage 2: column/timezone/offset/DST/grid/duplicate/order/OHLC validation, gap
+  classification against the metals calendar, closed-session bar policy, the 17:00 New York 4H
+  grid in winter, summer and across the DST change, completeness flags, missing buckets,
+  future-mutation invariance of closed candles, the TradingView comparison and both CLI
+  commands. Performance on five synthetic years (358,224 bars): load 3.0 s, 1H+4H resample 1.6 s.
 - Closed-candle guard: XNYS sessions/early closes, 24/7, FX and metals weekly schedules,
   DST-aware day boundaries and an in-progress-session ingestion regression test pass.
 - Phase 3: hand-calculated partial/full exits, costs, gap rejection, duplicate and conflicting
@@ -143,8 +151,9 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 ## Next planned milestone
 
-Owner approval of the rule-based backtester module plan, then stage 2: the 5M CSV loader
-(validation, UTC storage, WIB display, gap and duplicate report) and 1H/4H resampling.
+Run `sia mentor-load` on the owner's Dukascopy XAUUSD CSV and `sia mentor-verify-htf` on the
+owner's TradingView 4H OHLC values; then stage 3: detectors (swing, sweep TS/TBS, shift, CISD,
+liquidity, 4H bias, 1H context) with tests, after the owner answers SQ-5 to SQ-12.
 Pushing the prepared CI workflow needs the owner's permission.
 
 > **Superseded by docs/decisions/001**: "Owner review of `DESIGN_STEP8.md`. After approval, the
@@ -154,9 +163,13 @@ Pushing the prepared CI workflow needs the owner's permission.
 ## Decisions requiring user input
 
 - PostgreSQL stays dormant until the owner decides otherwise.
-- Open questions SQ-1 to SQ-23 in `docs/setup-spec.md` section 11; SQ-1 to SQ-4 (data source and
-  timezone, 1H/4H alignment, incomplete candles, holdout) block the loader.
-- 5M XAUUSD CSV data from the chosen broker (none is present in `data/` yet).
+- Open questions in `docs/setup-spec.md` section 11: SQ-5 to SQ-12, SQ-24 and SQ-25 before the
+  detectors; SQ-13 to SQ-21 before the engine; SQ-22 (final edge gate) and SQ-23 later.
+  SQ-1 to SQ-4 are answered.
+- The Dukascopy XAUUSD 5M CSV (none is present in `data/` yet) and TradingView 4H OHLC values
+  for the grid check.
+- Deleting the local backup ref `refs/original/refs/heads/main` left by the CLAUDE.md history
+  rewrite.
 - TTrades concept definitions (the owner's Pine Script files) before detector work.
   **Superseded by docs/decisions/001**: the definitions are now `docs/setup-spec.md`.
 

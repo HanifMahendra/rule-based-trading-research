@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from trading_agent.config import get_settings
 from trading_agent.governance import DataUse, require_data_use
 from trading_agent.logging import configure_logging, get_logger
 from trading_agent.market_data.cache import create_snapshot, read_cache
-from trading_agent.market_data.calendars import CALENDAR_CHOICES, calendar_by_name
+from trading_agent.market_data.calendars import CALENDAR_CHOICES, Timeframe, calendar_by_name
 from trading_agent.market_data.models import AdjustmentStatus, NormalizedMarketData
 from trading_agent.market_data.providers import StooqProvider, YahooChartProvider
 from trading_agent.market_data.service import ingest_csv, ingest_from_provider
@@ -76,7 +77,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     eligibility.add_argument("--cache-dir", type=Path, required=True)
     eligibility.add_argument("--use", type=DataUse, choices=list(DataUse), required=True)
+
+    mentor_load = subparsers.add_parser(
+        "mentor-load", help="Validate a 5M CSV and summarize gaps and 1H/4H candles (JSON)"
+    )
+    _add_mentor_data_arguments(mentor_load)
+    verify = subparsers.add_parser(
+        "mentor-verify-htf", help="Compare resampled candles with chart OHLC values (JSON)"
+    )
+    _add_mentor_data_arguments(verify)
+    verify.add_argument("reference", type=Path, help="CSV: timestamp, open, high, low, close")
+    verify.add_argument("--reference-timezone", required=True, help="Chart display timezone")
+    verify.add_argument("--reference-timestamp-format")
+    verify.add_argument("--tolerance", type=float, required=True, help="Max abs price diff")
+    verify.add_argument("--timeframe", choices=("1h", "4h"), default="4h")
     return parser
+
+
+def _add_mentor_data_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument("path", type=Path, help="5M CSV: timestamp, OHLC, volume")
+    command.add_argument("--source-timezone", required=True, help="Timezone of naive timestamps")
+    command.add_argument("--timestamp-format", help="strptime format; ISO 8601 by default")
+    command.add_argument("--calendar", choices=CALENDAR_CHOICES, default="metals")
+    command.add_argument(
+        "--drop-closed-session-bars",
+        action="store_true",
+        help="Drop and report bars inside calendar-closed windows instead of failing",
+    )
+    command.add_argument("--grid-anchor", type=time.fromisoformat, default=time(17, 0))
+    command.add_argument("--grid-timezone", default="America/New_York")
 
 
 def main() -> None:
@@ -155,6 +184,8 @@ def main() -> None:
                 provider, symbol, start, args.end, snapshot, calendar=calendar, now=now
             )
             _log_ingested(logger, result, snapshot)
+    elif args.command in ("mentor-load", "mentor-verify-htf"):
+        _run_mentor_data_command(args)
     elif args.command == "ingest-csv":
         now = datetime.now(UTC)
         snapshot = create_snapshot(settings.data_dir, "local_csv", now)
@@ -167,6 +198,34 @@ def main() -> None:
             now=now,
         )
         _log_ingested(logger, result, snapshot)
+
+
+def _run_mentor_data_command(args: argparse.Namespace) -> None:
+    from trading_agent.mentor.data import SessionGrid, compare_with_reference, load_5m_csv, resample
+    from trading_agent.mentor.data.summary import comparison_summary, load_summary
+
+    bars = load_5m_csv(
+        args.path,
+        source_timezone=args.source_timezone,
+        calendar=calendar_by_name(args.calendar),
+        timestamp_format=args.timestamp_format,
+        closed_session_bars="drop" if args.drop_closed_session_bars else "fail",
+    )
+    grid = SessionGrid(anchor=args.grid_anchor, timezone=args.grid_timezone)
+    if args.command == "mentor-load":
+        candles = tuple(resample(bars, tf, grid=grid) for tf in (Timeframe.H1, Timeframe.H4))
+        print(json.dumps(load_summary(bars, candles), indent=2))
+        return
+    comparison = compare_with_reference(
+        resample(bars, Timeframe(args.timeframe), grid=grid),
+        pd.read_csv(args.reference, dtype=str, keep_default_na=False),
+        reference_timezone=args.reference_timezone,
+        tolerance=args.tolerance,
+        timestamp_format=args.reference_timestamp_format,
+    )
+    print(json.dumps(comparison_summary(comparison), indent=2))
+    if not comparison.all_within_tolerance:
+        raise SystemExit(1)
 
 
 def _log_ingested(logger: BoundLogger, result: NormalizedMarketData, snapshot: Path) -> None:

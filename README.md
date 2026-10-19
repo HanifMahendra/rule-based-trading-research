@@ -91,6 +91,7 @@ src/trading_agent/       Python package
   governance.py          dataset tiers and fail-closed protected-use checks
   ml/                    research features/labels, folds, models, diagnostics, experiments
   db/                    SQLAlchemy metadata
+  mentor/                rule-based mentor-setup backtester (in progress, see below)
 migrations/              Alembic schema history
 tests/                   unit and temporal-correctness tests
 docs/                    state, decisions, and data contracts
@@ -117,6 +118,25 @@ round-trip metrics and the Deflated Sharpe Ratio, and appends to
 
 See `docs/PHASE4_BASELINES.md` for signal rules, assumptions, audit format and the verified
 full-universe comparison. Full reports stay local and refuse overwrite.
+
+## Mentor setup backtester (in progress)
+
+The rule-based backtester follows `docs/setup-spec.md`. Stage 2 (data) is implemented: a
+fail-closed 5M CSV loader (UTC storage, WIB display, gap report against the market calendar)
+and 1H/4H candles on the TradingView forex/metals grid (17:00 New York anchor). Put the
+Dukascopy CSV under the ignored `data/` directory, then:
+
+```powershell
+.venv/Scripts/sia mentor-load data/xauusd_5m.csv --source-timezone UTC
+.venv/Scripts/sia mentor-verify-htf data/xauusd_5m.csv data/tradingview_4h.csv `
+    --source-timezone UTC --reference-timezone Asia/Jakarta --tolerance 0.5
+```
+
+Dukascopy exports such as `08.01.2024 00:00:00.000` need
+`--timestamp-format "%d.%m.%Y %H:%M:%S.%f"`. Bars inside calendar-closed windows fail the load
+unless `--drop-closed-session-bars` is given. The reference CSV holds candle open times in the
+chart's timezone with `timestamp, open, high, low, close`; the command exits with code 1 if any
+candle is missing or differs by more than the tolerance.
 
 ## Research-only ML
 
