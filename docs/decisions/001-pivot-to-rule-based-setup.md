@@ -76,6 +76,26 @@ The owner did not state further reasons for making the mentor's setup the primar
 - Workflow rules in `AGENTS.md`: plan approval before code, tests first, small local commits,
   no push without permission, Indonesian communication with the owner.
 
+## Follow-up decisions (2026-10-19, same day)
+
+- Data source: Dukascopy XAUUSD 5M, **bid** prices, timestamps in UTC, supplied by the owner as a
+  CSV in the root `data/` directory. No downloader is built.
+- 1H/4H candles follow the TradingView forex/metals grid anchored at 17:00 America/New_York
+  (a parameter), verified against 4H OHLC values the owner copies from TradingView.
+- Incomplete higher-timeframe candles (beyond the expected closures of the metals calendar) are
+  flagged and must never produce signals.
+- Holdout: the last 25% of the data, untouched during development and tuning. Walk-forward:
+  6-month train, 2-month test, rolling.
+- Reports are in R. A random-entry baseline with identical exit rules (SL, TP, BE and
+  cancellations) is the edge comparison. Until a final decision on `RULES.md` rule 17, every
+  report states that it is not an edge-gate evaluation.
+- Prices are float64; every price comparison in trading logic (fill, SL, TP) uses an epsilon
+  tolerance, never exact equality.
+- `CLAUDE.md` is local only (git-ignored, never published). The direction summary for every
+  agent is in `AGENTS.md` ("Current direction") and in this record.
+
+Details are in `docs/setup-spec.md` (SQ-1 to SQ-4 and SQ-22).
+
 ## Open points created by this decision
 
 - `RULES.md` rule 17 is defined on Sharpe against a matched random-entry distribution, while

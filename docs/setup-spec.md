@@ -1,6 +1,7 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.1 (draft)**, 2026-10-19
+- Version: **spec v0.2 (draft)**, 2026-10-19. v0.2 records the owner's answers to SQ-1 to
+  SQ-4 and SQ-22, the float64/epsilon decision, and marks the loader rules PROVISIONAL.
 - Decision record: `docs/decisions/001-pivot-to-rule-based-setup.md`
 - This document is the **source of truth for the rule-based code**. Code that disagrees with it
   is a defect; a change of behavior starts with a change here, approved by the owner.
@@ -16,6 +17,8 @@ status:
 - **PROPOSED** — the implementing agent's reading or a gap filled by the agent. Not implemented
   until the owner confirms it; the linked open question (`SQ-n`, section 11) states the choice.
 - **OPEN** — cannot be implemented until the owner answers the linked question.
+- **PROVISIONAL** — an agent proposal implemented with the owner's go-ahead for that stage;
+  the owner may still revise it, which then changes the code.
 
 Long setups are specified below. **Short setups are the exact mirror** (high ↔ low, above ↔
 below, bullish ↔ bearish, SSL ↔ BSL, buy ↔ sell). (OWNER)
@@ -28,7 +31,7 @@ Framework: TTrades/ICT. (OWNER)
 |---|---|---|
 | Instruments | XAUUSD first, then US30 | OWNER |
 | Timeframes | 4H bias, 1H context, 5M execution | OWNER |
-| Source | One broker/source, used consistently for each instrument | OWNER |
+| Source | One broker/source, used consistently for each instrument. XAUUSD: Dukascopy 5M bid | OWNER |
 | Sessions | All sessions. Optional later variant: high-impact US news filter | OWNER |
 | Direction | Long when 4H bias is bullish, short when bearish (mirror) | OWNER |
 | Positions | At most one active position per instrument | OWNER |
@@ -37,25 +40,47 @@ Framework: TTrades/ICT. (OWNER)
 ## 2. Data and time
 
 - **R-D1 (OWNER)** Input is a 5M OHLCV CSV with columns
-  `timestamp, open, high, low, close, volume`, stored under the ignored `data/` directory.
+  `timestamp, open, high, low, close, volume`, stored under the ignored root `data/` directory.
+- **R-D1a (OWNER, SQ-1)** XAUUSD source: Dukascopy 5M, **bid** prices, timestamps in **UTC**.
+  The owner supplies the CSV; no downloader is built.
 - **R-D2 (OWNER)** The 1H and 4H series are resampled from the same 5M source; no other source
   is mixed in.
 - **R-D3 (OWNER)** Timestamps are stored in UTC and displayed in WIB (Asia/Jakarta, UTC+7).
 - **R-D4 (OWNER)** The loader validates columns, timezone, gaps and duplicates.
-- **R-D5 (PROPOSED)** Validation details, consistent with existing project conventions:
-  - the CSV's source timezone must be declared explicitly (for example broker server time);
-    a timestamp without a declared timezone fails closed (SQ-1);
+- **R-D5 (PROVISIONAL)** Validation details, consistent with existing project conventions:
+  - the CSV's source timezone is a required, explicit parameter (`UTC` for Dukascopy).
+    Timestamps without an offset are interpreted in it; timestamps with an offset are converted;
+    mixing both fails;
   - a timestamp is the bar's **open** time; the bar closes at `open + 5 minutes`;
+  - column names are matched case-insensitively; extra columns are ignored and reported;
   - exact duplicate rows are removed and reported; duplicates with different values fail;
   - timestamps must be strictly increasing on the 5-minute grid; off-grid timestamps fail;
-  - OHLC consistency: `low ≤ min(open, close)`, `high ≥ max(open, close)`, all prices finite
-    and positive; violations fail;
+  - OHLC consistency: `low <= min(open, close)`, `high >= max(open, close)`, all prices finite
+    and positive, volume finite and non-negative; violations fail. These sanity checks compare
+    raw parsed values exactly (stricter than an epsilon), unlike trading logic (R-E9);
   - gaps are **reported, never filled** (no forward fill or backfill). The report separates
-    gaps expected from the market calendar (weekend, daily break) from unexpected gaps.
+    gaps expected from the market calendar (weekend, daily break, modeled holidays) from
+    unexpected gaps;
+  - flat zero-volume bars (`open = high = low = close`, volume 0) are counted and reported, not
+    removed.
+- **R-D5a (PROVISIONAL, SQ-24)** A 5M bar that opens while the market calendar is closed fails
+  the load by default (it would otherwise enter swings as a fabricated candle). An explicit
+  option drops such bars and lists them in the report.
 - **R-D6 (OWNER)** Volume is tick volume for CFD/FX and is never a required feature.
-- **R-D7 (OPEN, SQ-2)** Alignment of 1H and 4H candles (for example the UTC grid or the
-  broker's server-time grid) must match the chart the mentor uses.
-- **R-D8 (OPEN, SQ-3)** Handling of a 1H/4H candle whose 5M constituents are partly missing.
+- **R-D7 (OWNER, SQ-2)** 1H/4H candles follow the TradingView forex/metals grid: candles are
+  aligned to a session anchor of **17:00 America/New_York** in New York wall-clock time (so the
+  grid moves with US daylight saving time). The anchor time and timezone are parameters.
+- **R-D7a (OWNER, SQ-2)** Verification step: the owner supplies OHLC values of several 4H
+  candles from TradingView; a comparison tool reports, per candle, the matching resampled
+  candle and the OHLC differences. TradingView's XAUUSD feed is not Dukascopy, so prices may
+  differ slightly; the check is mainly about candle boundaries.
+- **R-D8 (OWNER, SQ-3)** A 1H/4H candle is **complete** when it contains every 5M bar that the
+  market calendar (`metals_calendar`) expects inside it. An incomplete candle is flagged and
+  must never produce a signal. Expected closures (weekend, daily break, modeled holidays) do not
+  make a candle incomplete. Candles are only built from existing bars; a bucket in which the
+  calendar expects bars but none exist is reported as missing, never fabricated.
+- **R-D9 (PROVISIONAL)** A resampled candle closes at `open_time + period` in UTC; that instant
+  is when it becomes visible (R-T3), even if the market closed earlier inside it.
 
 ## 3. Time and knowability (anti look-ahead)
 
@@ -193,6 +218,9 @@ Checked per candle in this order (OWNER):
 - **R-E7 (PROPOSED, SQ-20)** If a candle opens beyond SL (gap, for example after a weekend), the
   exit is at that open (worse than SL). If it opens beyond TP, the exit is at TP (no
   improvement). Swap/financing is not modeled in this phase and is reported as a limitation.
+- **R-E9 (OWNER)** Prices are float64. Every price comparison in trading logic (fill, SL, TP,
+  sweep, close-back, structure breaks) uses an epsilon tolerance, never exact equality. The
+  epsilon value per instrument is SQ-25.
 - **R-E8 (PROPOSED, SQ-19)** While a setup has a pending order or an open position, new setups
   on the same instrument are not taken; they are logged as `skipped_busy`.
 
@@ -243,14 +271,19 @@ configurations. Every configuration that is run counts as a trial (section 9).
 - **R-V1 (OWNER)** Split the data into in-sample and holdout. The holdout is not touched during
   tuning. Then walk-forward.
 - **R-V2 (OWNER)** Record the number of variants tried (multiple-testing risk).
-- **R-V3 (PROPOSED)** The holdout boundary is fixed in configuration before the first run. The
-  code refuses to evaluate the holdout without an explicit flag, and each holdout evaluation is
-  recorded in the experiment log (`artifacts/experiments/log.jsonl`). The parameter grid for
-  walk-forward is predeclared; the selection criterion on each training window is predeclared
-  (proposal: expectancy in R with a minimum trade count). Window lengths: SQ-4.
+- **R-V3 (OWNER, SQ-4)** Holdout = the **last 25%** of the data, untouched during development
+  and tuning. Walk-forward on the remaining data: **6-month train, 2-month test, rolling**.
+- **R-V3a (PROPOSED)** The holdout boundary is computed once from the full dataset and frozen
+  in configuration before the first run. The code refuses to evaluate the holdout without an
+  explicit flag, and each holdout evaluation is recorded in the experiment log
+  (`artifacts/experiments/log.jsonl`). The walk-forward parameter grid and the selection
+  criterion on each training window are predeclared (proposal: expectancy in R with a minimum
+  trade count). "25%" is measured in time (proposal) rather than in bars.
 - **R-V4 (OWNER, `RULES.md` rule 17)** No result is called edge unless it passes the edge gate.
-  How the gate is computed for this R-based setup is OPEN (SQ-22). Until then every report states
-  that it is not an edge-gate evaluation.
+- **R-V5 (OWNER, SQ-22)** Reports are in R. The edge comparison is a **random-entry baseline
+  with identical exit rules** (same SL, TP, BE and cancellation logic). Until the owner makes a
+  final decision on how rule 17 applies, every report states that it is **not an edge-gate
+  evaluation**.
 
 ## 10. Testing
 
@@ -265,15 +298,21 @@ configurations. Every configuration that is run counts as a trial (section 9).
 
 ## 11. Open questions for the owner
 
-Needed before the **loader**:
+Answered for the **loader** (2026-10-19):
 
-- **SQ-1** Which broker/source supplies XAUUSD (and later US30) 5M data, and in which timezone
-  are its timestamps (for example MT5 server time UTC+2/UTC+3 with DST)? Is the price bid?
-- **SQ-2** 1H/4H candle alignment: UTC grid, broker server-time grid, or the mentor's
-  TradingView grid? 4H bias depends on it.
-- **SQ-3** A 1H/4H candle with missing 5M bars inside it: build it from what exists (flagged) or
-  treat it as invalid?
-- **SQ-4** Holdout period (for example the last 12 months) and walk-forward window lengths.
+- **SQ-1** Answered: Dukascopy XAUUSD 5M, bid, UTC (R-D1a). The US30 source is still open.
+- **SQ-2** Answered: TradingView forex/metals grid, anchor 17:00 America/New_York, as a
+  parameter, verified against the owner's TradingView 4H OHLC (R-D7, R-D7a).
+- **SQ-3** Answered: incomplete candles are flagged and never produce signals (R-D8).
+- **SQ-4** Answered: holdout = last 25%; walk-forward 6-month train, 2-month test, rolling (R-V3).
+
+Raised while building the loader:
+
+- **SQ-24** Bars inside calendar-closed windows: fail the load (current default) or drop and
+  report them? Real Dukascopy sessions may differ from the `metals_calendar` assumptions
+  (Sunday 18:00 open, 17:00-18:00 New York daily break, Christmas/New Year closed).
+- **SQ-25** Epsilon for price comparisons per instrument (proposal for XAUUSD: `1e-6` in price
+  units, far below the 0.001 price step).
 
 Needed before the **detectors**:
 
@@ -303,10 +342,9 @@ Needed before the **state machine and engine**:
 
 Needed before the **report** and any edge claim:
 
-- **SQ-22** Edge gate for an R-based setup (`RULES.md` rule 17). Proposal: a matched
-  random-entry null model (same direction, same SL/TP distances in R, random entry times while
-  the bias allows the direction) and the Deflated Sharpe Ratio on per-trade net R, counting
-  every logged trial. To be implemented as its own step after the report.
+- **SQ-22** Partly answered: reports in R plus a random-entry baseline with identical exit
+  rules (R-V5). Still open: the final form of the rule 17 gate for this setup (for example the
+  percentile against that baseline plus the Deflated Sharpe Ratio on per-trade net R).
 - **SQ-23** For the US30 fixture: the mentor's exact sweep, entry, SL and TP levels, and data from
   the same source.
 
