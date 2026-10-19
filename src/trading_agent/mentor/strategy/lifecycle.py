@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from trading_agent.mentor.detectors.htf import Bias
-from trading_agent.mentor.detectors.swings import confirmation_indices, last_confirmed
+from trading_agent.mentor.detectors.swings import last_confirmed
 from trading_agent.mentor.prices import (
     buy_limit_filled,
     price_at_or_above,
@@ -107,7 +107,7 @@ def _position(market: SideMarket, setup: Setup, params: SetupParams, fill: int) 
     entry, target, risk = setup.entry, setup.target, setup.entry - setup.stop
     stop = setup.stop
     breakeven: int | None = None
-    confirmed_by = confirmation_indices(market.minor_highs)
+    confirmed_by = market.minor_high_confirmations
 
     def stop_price(level: float) -> float:
         slip = params.sl_slippage_ticks

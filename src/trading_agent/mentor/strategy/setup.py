@@ -131,7 +131,9 @@ def build_setup(market: SideMarket, sweep: Sweep, params: SetupParams) -> Setup 
     if market.bias[known] != Bias.BULLISH:
         return draft.finish("bias_not_aligned", known)
 
-    shift = find_shift(c5, market.minor_highs, sweep, eps, params.shift_timeout)
+    shift = find_shift(
+        c5, market.minor_highs, sweep, eps, params.shift_timeout, market.minor_high_confirmations
+    )
     if shift.outcome != "shift" or shift.index is None:
         return draft.finish(f"shift_{shift.outcome}", shift.index)
     draft.shift_index, draft.shift_level = shift.index, shift.level

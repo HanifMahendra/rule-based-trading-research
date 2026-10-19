@@ -41,13 +41,16 @@ def find_shift(
     sweep: Sweep,
     eps: float,
     timeout: int,
+    confirmed_by: NDArray[np.int64] | None = None,
 ) -> ShiftResult:
     """First candle from the close-back on that closes above the last confirmed minor swing
     high (R-H2). A close below ``sweep.low`` first ends the setup; so does a data hole.
 
     The search covers the close-back candle and the next ``timeout`` candles (R-DT5).
+    ``confirmed_by`` (the swings' confirmation indices) can be passed to avoid recomputing it.
     """
-    confirmed_by = confirmation_indices(minor_highs)
+    if confirmed_by is None:
+        confirmed_by = confirmation_indices(minor_highs)
     start = sweep.closeback_index
     stop = start + timeout
     for j in range(start, min(stop, len(candles) - 1) + 1):

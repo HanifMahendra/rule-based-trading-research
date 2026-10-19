@@ -142,6 +142,17 @@ CISD) for a visual check against the charts:
     --slot-bounds data/xauusd_5m.uncertain.csv --output artifacts/mentor/detections.csv
 ```
 
+Stages 4 and 5 (state machine and engine) are implemented. Run a predeclared grid (or the
+defaults without `--grid`); the holdout is skipped unless the owner's approval text is given:
+
+```powershell
+.venv/Scripts/sia mentor-backtest data/xauusd_5m.csv --source-timezone UTC `
+    --slot-bounds data/xauusd_5m.uncertain.csv --config configs/mentor/xauusd.toml --grid mandatory
+```
+
+Each run writes `artifacts/mentor/runs/<run id>/setups.csv` and `run.json` and is logged as a
+trial in `artifacts/experiments/log.jsonl`.
+
 Other CSV sources with timestamps such as `08.01.2024 00:00:00.000` need
 `--timestamp-format "%d.%m.%Y %H:%M:%S.%f"`. Flat zero-volume bars inside calendar-closed
 windows are dropped and counted; a bar that moves while the calendar says closed fails the load,

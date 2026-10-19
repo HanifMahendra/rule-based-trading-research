@@ -18,6 +18,7 @@ Only liquidity expiry uses them (R-DT3).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 import pandas as pd
@@ -63,7 +64,7 @@ class Candles:
     def __len__(self) -> int:
         return len(self.open_time)
 
-    @property
+    @cached_property
     def close_time(self) -> pd.DatetimeIndex:
         return self.open_time + self.bar
 

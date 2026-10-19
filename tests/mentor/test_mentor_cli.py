@@ -118,3 +118,48 @@ def test_mentor_detect_exports_a_new_csv(
     monkeypatch.setattr("sys.argv", ["sia", *argv])
     with pytest.raises(FileExistsError):
         main()
+
+
+def test_mentor_backtest_runs_a_grid_without_the_holdout(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    bars: BarFactory,
+    csv_writer: CsvWriter,
+) -> None:
+    source = bars("2024-01-08 00:00", "2024-01-16 00:00")
+    walk = np.cumsum(np.random.default_rng(9).normal(0, 0.8, len(source)))
+    for column in ("open", "high", "low", "close"):
+        source[column] = source[column] + walk
+    path = csv_writer(source, tmp_path / "xauusd.csv")
+    config = tmp_path / "periods.toml"
+    config.write_text(
+        "[periods]\n"
+        'evaluation_start = "2024-01-08T00:00:00Z"\n'
+        'evaluation_end = "2024-01-16T00:00:00Z"\n'
+        "holdout_fraction = 0.25\n"
+        'holdout_start = "2024-01-14T00:00:00Z"\n'
+        'problem_start = "2024-01-16T00:00:00Z"\n'
+        'frozen_on = "2024-01-01"\n'
+        "[grids.tiny]\n"
+        "spread = [0.2, 0.3]\n"
+        "min_rr = [0.5]\n"
+        "context_1h = [false]\n",
+        encoding="utf-8",
+    )
+    argv = [
+        "mentor-backtest", str(path), "--source-timezone", "UTC", "--config", str(config),
+        "--grid", "tiny", "--output-root", str(tmp_path / "runs"),
+        "--experiment-log", str(tmp_path / "log.jsonl"),
+    ]
+
+    summary = _run(monkeypatch, capsys, *argv)
+
+    assert summary["runs"] == 2 and summary["holdout_included"] is False
+    runs = sorted((tmp_path / "runs").iterdir())
+    assert len(runs) == 2
+    for run in runs:
+        frame = pd.read_csv(run / "setups.csv")
+        assert len(frame) > 0
+        assert "holdout" not in set(frame["period"])
+    assert len((tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()) == 2

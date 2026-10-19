@@ -14,8 +14,31 @@ holdout_start = "2025-02-12T00:00:00Z"
 problem_start = "2026-06-28T00:00:00Z"
 frozen_on = "2026-10-20"
 
-# Degraded data inside the evaluation range: kept, but flagged in every report.
-[[degraded]]
-start = "2023-01-23T00:00:00Z"
-end = "2023-07-29T00:00:00Z"
-reason = "HistData 2023 file misses whole hours (about four per day from February to July)"
+# Excluded from the evaluation like the problem period (owner decision 2026-10-20): the HistData
+# 2023 file misses about four whole hours per day from February to July, concentrated in 10:00-20:00
+# and 22:00-23:59 UTC (41-50% of those hours missing, Asian hours almost intact), which would bias
+# the sample toward particular sessions. Walk-forward windows never span an excluded range.
+[[excluded]]
+start = "2023-02-01T00:00:00Z"
+end = "2023-08-01T00:00:00Z"
+reason = "HistData 2023 file misses about four hours per day (sessions 10:00-20:00 UTC)"
+
+# Predeclared variant grids (spec R-P5, R-V2, R-V3a, R-EN4). Every run of a grid is logged as a
+# trial in artifacts/experiments/log.jsonl. Values not listed use the SetupParams defaults.
+
+# Mandatory comparisons (TBS_only vs ANY, 1H context, cancel rule a), the rule c variant and the
+# spread sensitivity: 2 x 2 x 2 x 2 x 3 = 48 runs.
+[grids.mandatory]
+sweep_variant = ["TBS_only", "ANY"]
+context_1h = [true, false]
+cancel_a = [true, false]
+cancel_c = ["off", "any"]
+spread = [0.20, 0.30, 0.50]
+
+# Tuned on each walk-forward training window (predeclared 2026-10-20, PROVISIONAL):
+# 3 x 3 x 3 x 3 = 81 combinations per mandatory configuration.
+[grids.walk_forward]
+timeout_n = [24, 48, 96]
+shift_timeout = [24, 36, 48]
+context_valid_h = [1, 2, 3]
+min_rr = [1.5, 2.0, 3.0]

@@ -1,5 +1,31 @@
 # Architecture Decision Log
 
+## 2026-10-20 — 2023 exclusion, rule c off, stage 5: engine (spec v0.8)
+
+**Context:** The owner approved the state machine, allowed the push of `018142c` (remote
+`main` = `018142c`), excluded February–July 2023 and made rule c a comparison variant.
+
+**Decisions and actions:**
+- *Excluded 2023-02-01 to 2023-07-31 (owner):* the HistData 2023 file misses 25.8% of the open
+  5M bars there, 41–50% of every UTC hour from 10:00 to 20:00 and of 22:00–23:59 but 0.8% of
+  00:00–08:00, so the sample would lean toward the Asian session. The range is reported
+  separately like the problem period; the holdout boundary (2025-02-12) is unchanged.
+- *Walk-forward (R-V7):* windows per clean in-sample block (2021-01 to 2023-01 and 2023-08 to
+  2025-02): 6-month train, 2-month test, 2-month step, complete windows only (15 windows).
+- *Rule c (owner):* default `cancel_c = off`; `any` remains a comparison variant; YQ-3 stays
+  with Yakitori.
+- *Performance:* `find_shift` recomputed the swing confirmation array on every call; caching it
+  (and the candle close times) cut a full build-and-simulate pass from about 285 s to 1 s.
+- *Engine (PROVISIONAL R-EN1 to R-EN5):* `mentor/backtest/` runs both sides with one position
+  per instrument, labels periods, drops the holdout unless the owner's approval text is passed,
+  writes every setup to a new run directory and logs each run as a trial with data hashes and
+  the git commit. Variant grids are predeclared in the config (48 mandatory runs, 81 walk-forward
+  combinations). `sia mentor-backtest` runs a grid.
+- *First real run (default parameters, holdout hidden, 14 s):* in sample 573 placed orders, 30
+  skipped while busy; frequencies of the same-candle shift (2.8%) and the widened stop (19.7%,
+  median extra risk 17%, p90 47%) are in the spec. No performance number is reported before the
+  report stage.
+
 ## 2026-10-20 — Data from 2021, frozen evaluation periods, stage 4: state machine (spec v0.7)
 
 **Context:** The owner approved the detector stage, allowed the push of two commits (remote

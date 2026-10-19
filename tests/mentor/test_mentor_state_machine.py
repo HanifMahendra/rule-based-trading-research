@@ -118,6 +118,13 @@ def test_lowest_low_before_the_order_sets_the_stop_by_default() -> None:
     assert (default.stop, default.sl_extended) == (3.6, True)
     variant = replace(PARAMS, sl_anchor="sweep_low")
     assert _placed(prepare_side("long", c5, c4, _hourly(c5), variant), variant).stop == 3.8
+    # R:R after costs uses the widened stop: (10 - 6.8) / (6.8 - 3.6) = 1.0 instead of 3.2 / 3.0.
+    assert default.rr == pytest.approx(1.0)
+    strict = replace(PARAMS, min_rr=1.05)
+    widened = _placed(prepare_side("long", c5, c4, _hourly(c5), strict), strict)
+    assert (widened.reason, widened.stop) == ("rr_below_min", 3.6)
+    original = replace(strict, sl_anchor="sweep_low")
+    assert _placed(prepare_side("long", c5, c4, _hourly(c5), original), original).status == "placed"
 
 
 def test_atr_buffer_widens_the_stop_or_rejects_without_atr() -> None:
@@ -211,10 +218,11 @@ def test_cancel_b_c_d_e_and_data_hole() -> None:
         (7.7, 7.9, 7.6, 7.85),
         (7.85, 7.9, 7.0, 7.1),  # closes below 7.2, the open of the bullish run: bearish CISD
     ]
-    trade, _ = _trade(opposite)
+    trade, _ = _trade(opposite, replace(PARAMS, cancel_c="any"))
     assert (trade.reason, trade.end_index) == ("c_opposite_cisd", 19)
-    ignored, _ = _trade(opposite, replace(PARAMS, cancel_c="off"))
+    ignored, _ = _trade(opposite)  # default cancel_c = "off" (owner decision 2026-10-20)
     assert ignored.outcome == "pending_at_end"
+    assert SetupParams().cancel_c == "off"
     market = _market([(7.2, 7.4, 7.1, 7.3), (7.3, 7.5, 7.2, 7.4)])
     market.bias[17] = -1
     assert simulate(market, _placed(market), PARAMS).reason == "d_bias_reversed"

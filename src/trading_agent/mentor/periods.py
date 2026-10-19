@@ -1,8 +1,12 @@
-"""Frozen evaluation periods (spec R-V3, R-V3a, R-V3b, R-V6).
+"""Frozen evaluation periods and walk-forward windows (spec R-V3, R-V3a, R-V3b, R-V6, R-V7).
 
 The boundaries live in a tracked TOML file (``configs/mentor/<instrument>.toml``). Loading
 fails if the holdout boundary no longer equals the last ``holdout_fraction`` of the evaluation
 range by time (floored to a UTC day), so the boundary cannot drift silently.
+
+Excluded ranges (owner decision) leave the evaluation like the problem period: setups placed in
+them are reported separately, and walk-forward windows never span them; each clean block of the
+in-sample range gets its own windows.
 """
 
 from __future__ import annotations
@@ -15,7 +19,7 @@ from typing import Any, Literal
 
 import pandas as pd
 
-Period = Literal["outside", "in_sample", "holdout", "problem"]
+Period = Literal["outside", "in_sample", "excluded", "holdout", "problem"]
 
 
 def _utc(value: str) -> pd.Timestamp:
@@ -26,10 +30,21 @@ def _utc(value: str) -> pd.Timestamp:
 
 
 @dataclass(frozen=True)
-class DegradedRange:
+class ExcludedRange:
     start: pd.Timestamp
     end: pd.Timestamp
     reason: str
+
+
+@dataclass(frozen=True)
+class Window:
+    """One walk-forward step: train on ``[train_start, test_start)``, test on
+    ``[test_start, test_end)``."""
+
+    block: int
+    train_start: pd.Timestamp
+    test_start: pd.Timestamp
+    test_end: pd.Timestamp
 
 
 @dataclass(frozen=True)
@@ -40,7 +55,7 @@ class EvaluationPeriods:
     holdout_start: pd.Timestamp
     problem_start: pd.Timestamp
     frozen_on: date
-    degraded: tuple[DegradedRange, ...] = ()
+    excluded: tuple[ExcludedRange, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.evaluation_start < self.holdout_start < self.evaluation_end:
@@ -55,6 +70,9 @@ class EvaluationPeriods:
             raise ValueError(
                 f"Holdout boundary {self.holdout_start} differs from the frozen rule ({expected})"
             )
+        for item in self.excluded:
+            if not self.evaluation_start <= item.start < item.end <= self.holdout_start:
+                raise ValueError("Excluded ranges must lie inside the in-sample range")
 
     def classify(self, instant: pd.Timestamp) -> Period:
         """The period of an instant (for a setup: its order placement time)."""
@@ -64,13 +82,45 @@ class EvaluationPeriods:
             return "problem"
         if instant >= self.evaluation_end:
             return "outside"
-        return "holdout" if instant >= self.holdout_start else "in_sample"
+        if instant >= self.holdout_start:
+            return "holdout"
+        if any(item.start <= instant < item.end for item in self.excluded):
+            return "excluded"
+        return "in_sample"
 
-    def degraded_reason(self, instant: pd.Timestamp) -> str | None:
-        for item in self.degraded:
-            if item.start <= instant < item.end:
-                return item.reason
-        return None
+    def in_sample_blocks(self) -> tuple[tuple[pd.Timestamp, pd.Timestamp], ...]:
+        """Contiguous in-sample ranges between the excluded ranges."""
+        blocks = []
+        start = self.evaluation_start
+        for item in sorted(self.excluded, key=lambda e: e.start):
+            if item.start > start:
+                blocks.append((start, item.start))
+            start = max(start, item.end)
+        if start < self.holdout_start:
+            blocks.append((start, self.holdout_start))
+        return tuple(blocks)
+
+    def walk_forward_windows(
+        self, train_months: int = 6, test_months: int = 2
+    ) -> tuple[Window, ...]:
+        """Rolling windows inside each clean block; only complete windows (R-V7).
+
+        Steps by ``test_months``. A window never spans an excluded range, and the data on both
+        sides of one is never joined into a single series.
+        """
+        if train_months < 1 or test_months < 1:
+            raise ValueError("Window lengths must be at least one month")
+        windows = []
+        for number, (block_start, block_end) in enumerate(self.in_sample_blocks()):
+            train_start = block_start
+            while True:
+                test_start = train_start + pd.DateOffset(months=train_months)
+                test_end = test_start + pd.DateOffset(months=test_months)
+                if test_end > block_end:
+                    break
+                windows.append(Window(number, train_start, test_start, test_end))
+                train_start = train_start + pd.DateOffset(months=test_months)
+        return tuple(windows)
 
 
 def load_periods(path: Path) -> EvaluationPeriods:
@@ -84,8 +134,8 @@ def load_periods(path: Path) -> EvaluationPeriods:
         holdout_start=_utc(periods["holdout_start"]),
         problem_start=_utc(periods["problem_start"]),
         frozen_on=date.fromisoformat(periods["frozen_on"]),
-        degraded=tuple(
-            DegradedRange(_utc(item["start"]), _utc(item["end"]), str(item["reason"]))
-            for item in config.get("degraded", [])
+        excluded=tuple(
+            ExcludedRange(_utc(item["start"]), _utc(item["end"]), str(item["reason"]))
+            for item in config.get("excluded", [])
         ),
     )

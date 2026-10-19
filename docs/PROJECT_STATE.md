@@ -5,12 +5,14 @@ Last updated: 2026-10-19 (Asia/Jakarta)
 ## Current phase
 
 **Rule-based backtester for the mentor's setup, no ML** (`docs/decisions/001`). Stages 1 (spec
-v0.7), 2 (data), 3 (detectors) and 4 (state machine) are done; stage 5 (engine: one position per
-instrument, variant grid, walk-forward, periods) is next, after the owner's review of stage 4.
-Data: HistData.com XAUUSD M1 bid 2021-01 to 2026-10-16, converted to 400,978 UTC 5M bars
-(`data/xauusd_5m.csv`, not committed). Evaluation periods are frozen in
-`configs/mentor/xauusd.toml` (holdout from 2025-02-12; problem period from 2026-06-28). No
-performance number has been computed yet. Remote `main` is at `cc205db`; later commits are local.
+v0.8), 2 (data), 3 (detectors), 4 (state machine) and 5 (engine) are done; stage 6 (report:
+metrics after costs, mandatory comparisons, spread sensitivity, walk-forward, random-entry
+baseline) is next, after the owner's review of stage 5. Data: HistData.com XAUUSD M1 bid 2021-01
+to 2026-10-16 (400,978 UTC 5M bars, not committed). Periods are frozen in
+`configs/mentor/xauusd.toml`: in sample 2021-01-01 to 2025-02-11 without 2023-02 to 2023-07
+(excluded), holdout from 2025-02-12 (never simulated without the owner's approval), problem
+period from 2026-06-28. No performance number has been reported yet. Remote `main` is at
+`018142c`; later commits are local.
 
 > **Superseded by docs/decisions/001**: the paragraph below describes the state before the
 > pivot. The Step 8 design is no longer awaiting approval, and the five-instrument target no
@@ -92,8 +94,8 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 ## Test status
 
 - Ruff: passed.
-- Mypy strict mode: passed for 58 source files.
-- Pytest: 348 passed; total measured coverage 96%; governance 100%, cache 98% (the POSIX
+- Mypy strict mode: passed for 61 source files.
+- Pytest: 357 passed; total measured coverage 96%; governance 100%, cache 98% (the POSIX
   hard-link branch cannot run on Windows); mentor loader, prices and instruments 100%,
   resample 98% (two defensive guards unreachable with validated input).
 - Mentor stage 2: column/timezone/offset/DST/grid/duplicate/order/OHLC validation, gap
@@ -171,7 +173,8 @@ Pushing the prepared CI workflow needs the owner's permission.
   review in the spec's section 12 (PROVISIONAL).
 - Yakitori's answers to YQ-1 to YQ-3 (spec section 11; YQ-3 decides rule c, which in sample
   cancels more orders than fill).
-- Whether the degraded 2023 data (February to July, missing hours) stays in the in-sample range.
+- Approval of the report-stage plan (which grids run, the walk-forward selection rule and the
+  random-entry baseline) before any performance number is computed.
 - Before any push: the owner reviews `git grep -i claude` and the full messages of every commit
   to be pushed; no co-author trailer or Claude/Claude Code attribution is allowed.
 - TTrades concept definitions (the owner's Pine Script files) before detector work.

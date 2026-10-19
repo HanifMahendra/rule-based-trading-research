@@ -6,6 +6,7 @@ import os
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from structlog.stdlib import BoundLogger
@@ -103,6 +104,22 @@ def build_parser() -> argparse.ArgumentParser:
     _add_mentor_data_arguments(detect)
     detect.add_argument("--slot-bounds", type=Path, help="<5M CSV>.uncertain.csv from HistData")
     detect.add_argument("--output", type=Path, required=True, help="New CSV path")
+    backtest_mentor = subparsers.add_parser(
+        "mentor-backtest", help="Run the mentor setup over a predeclared variant grid"
+    )
+    _add_mentor_data_arguments(backtest_mentor)
+    backtest_mentor.add_argument("--slot-bounds", type=Path, help="<5M CSV>.uncertain.csv")
+    backtest_mentor.add_argument("--config", type=Path, required=True, help="Periods and grids")
+    backtest_mentor.add_argument("--grid", default=None, help="Grid name in the config")
+    backtest_mentor.add_argument("--output-root", type=Path, default=Path("artifacts/mentor/runs"))
+    backtest_mentor.add_argument(
+        "--experiment-log", type=Path, default=Path("artifacts/experiments/log.jsonl")
+    )
+    backtest_mentor.add_argument(
+        "--include-holdout",
+        metavar="OWNER_APPROVAL",
+        help="Owner's approval text; without it the holdout is never simulated",
+    )
     return parser
 
 
@@ -191,7 +208,7 @@ def main() -> None:
                 provider, symbol, start, args.end, snapshot, calendar=calendar, now=now
             )
             _log_ingested(logger, result, snapshot)
-    elif args.command in ("mentor-load", "mentor-verify-htf", "mentor-detect"):
+    elif args.command in ("mentor-load", "mentor-verify-htf", "mentor-detect", "mentor-backtest"):
         _run_mentor_data_command(args)
     elif args.command == "mentor-histdata":
         from trading_agent.mentor.data.histdata import convert_histdata
@@ -260,6 +277,9 @@ def _run_mentor_data_command(args: argparse.Namespace) -> None:
         }
         print(json.dumps(summary, indent=2))
         return
+    if args.command == "mentor-backtest":
+        _run_mentor_backtest(args, bars, grid)
+        return
     if args.command == "mentor-load":
         candles = tuple(resample(bars, tf, grid=grid) for tf in (Timeframe.H1, Timeframe.H4))
         print(json.dumps(load_summary(bars, candles), indent=2))
@@ -274,6 +294,53 @@ def _run_mentor_data_command(args: argparse.Namespace) -> None:
     print(json.dumps(comparison_summary(comparison), indent=2))
     if not comparison.all_within_tolerance:
         raise SystemExit(1)
+
+
+def _run_mentor_backtest(args: argparse.Namespace, bars: Any, grid: Any) -> None:
+    from trading_agent.mentor.backtest.engine import run_backtest
+    from trading_agent.mentor.backtest.runs import (
+        MarketCache,
+        code_version,
+        counts,
+        file_sha256,
+        load_grid,
+        write_run,
+    )
+    from trading_agent.mentor.data import resample
+    from trading_agent.mentor.data.histdata import read_slot_bounds
+    from trading_agent.mentor.detectors import candles_from_bars, candles_from_htf
+    from trading_agent.mentor.periods import load_periods
+    from trading_agent.mentor.strategy.params import SetupParams
+
+    periods = load_periods(args.config)
+    base = SetupParams(grid=grid)
+    variants = load_grid(args.config, args.grid, base) if args.grid else (base,)
+    bounds = read_slot_bounds(args.slot_bounds) if args.slot_bounds else None
+    cache = MarketCache(
+        candles_from_bars(bars, bounds),
+        candles_from_htf(resample(bars, Timeframe.H4, grid=grid)),
+        candles_from_htf(resample(bars, Timeframe.H1, grid=grid)),
+    )
+    identity = {
+        "data": {str(args.path): file_sha256(args.path)},
+        "slot_bounds": {str(args.slot_bounds): file_sha256(args.slot_bounds)}
+        if args.slot_bounds
+        else None,
+        "config": {str(args.config): file_sha256(args.config)},
+        "code": code_version(Path.cwd()),
+        "grid": args.grid,
+    }
+    written = []
+    for params in variants:
+        result = run_backtest(
+            cache.get(params), params, periods, holdout_approval=args.include_holdout
+        )
+        directory = write_run(
+            result, args.output_root, identity, args.experiment_log, args.include_holdout
+        )
+        written.append({"output": str(directory), "counts": counts(result)})
+    print(json.dumps({"runs": len(written), "holdout_included": bool(args.include_holdout),
+                      "first": written[0] if written else None}, indent=2))
 
 
 def _log_ingested(logger: BoundLogger, result: NormalizedMarketData, snapshot: Path) -> None:

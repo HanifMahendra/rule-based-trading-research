@@ -1,6 +1,8 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.7 (draft)**, 2026-10-20. v0.7 adds the 2021–2023 data, the frozen
+- Version: **spec v0.8 (draft)**, 2026-10-20. v0.8 excludes February–July 2023 from the
+  evaluation, adds the walk-forward windows (R-V7), makes `cancel_c = off` the default
+  (owner) and adds the engine conventions (R-EN1 to R-EN5). v0.7 added the 2021–2023 data, the frozen
   evaluation periods (R-V6), the price-unit fill-through (R-E2a), the owner's defaults for the
   same-candle shift and the stop anchor, and the state-machine conventions (R-SM1 to R-SM12).
   v0.6 added the detector conventions (R-DT1 to
@@ -354,15 +356,37 @@ Checked per candle in this order (OWNER):
 - **R-SM10 (PROVISIONAL)** An open position across a data hole: if the hole's bounds are unknown
   or could reach the stop, the trade exits at the stop (or at the next open if worse), noted
   `data_hole`; a target is never taken inside a hole. Gap opens follow R-E7.
-- **R-SM11 (PROVISIONAL, YQ-3)** `cancel_c = any` uses every opposite CISD event (R-DT8)
-  confirmed after placement. In-sample evidence (2021-01 to 2025-02-11, default parameters):
-  rule c cancelled 251 of 584 placed orders, more than were filled (228); with `cancel_c = off`,
-  162 of those 251 would have filled. A pullback to the CISD line almost always prints such an
-  event first, so the literal rule removes most pullback entries. Both variants are run until
-  Yakitori explains what counts as a "new bearish CISD".
+- **R-SM11 (OWNER, 2026-10-20)** Rule c is a hypothesis, not a rule of the mentor, and the
+  data shows that it contradicts the pullback entry: default **`cancel_c = off`**; `any` (every
+  opposite CISD event, R-DT8, confirmed after placement) is run as the comparison variant.
+  Evidence (in sample 2021-01 to 2025-02-11 with the earlier default `any`): rule c cancelled 251
+  of 584 placed orders, more than were filled (228); without it 162 of those 251 would have
+  filled, because a pullback to the CISD line almost always prints such an event first. YQ-3
+  stays open with Yakitori.
 - **R-SM12 (PROVISIONAL)** Results per trade: 1R = `entry − stop` at placement; gross R =
   `(exit − entry) / 1R`; cost R = `(spread + commission) / 1R`; net R = gross R − cost R (R-P4).
   Each placed setup is simulated on its own; the one-position rule (R-E8) is the engine's.
+
+### Engine conventions (PROVISIONAL)
+
+- **R-EN1** Placed setups of both sides are taken in order of their placement candle, then the
+  earlier penetration, then long before short. A setup placed while an order or position
+  occupies the instrument, including on the candle where it ends, is `skipped_busy` (R-E8).
+- **R-EN2** The holdout is never built or simulated unless the owner's approval text is passed
+  explicitly (`sia mentor-backtest --include-holdout "<approval>"`); the text is stored with
+  the run and in the experiment log.
+- **R-EN3** Each run writes a new directory `artifacts/mentor/runs/<UTC time>-<params id>/`
+  with `setups.csv` (every setup: period, status, reason, times in UTC and WIB, prices,
+  results) and `run.json` (parameters, SHA256 of the 5M CSV, the slot bounds and the config,
+  the git commit and whether the working tree differed, counts per period), and appends the same
+  summary to `artifacts/experiments/log.jsonl`. Every run is one trial (R-V2).
+- **R-EN4** Variant grids are predeclared in `configs/mentor/xauusd.toml`: `mandatory` (48 runs:
+  `sweep_variant`, `context_1h`, `cancel_a`, `cancel_c`, spread 0.20/0.30/0.50) and
+  `walk_forward` (81 combinations: `timeout_n` 24/48/96, `shift_timeout` 24/36/48,
+  `context_valid_h` 1/2/3, `min_rr` 1.5/2.0/3.0), tuned on each training window.
+- **R-EN5** Setups in the excluded and problem periods are simulated and labeled but never
+  pooled with the in-sample results. The one-position chain runs through them; with the holdout
+  hidden it skips the holdout, so the problem period starts with a free instrument.
 
 ### Step 10 — Sessions
 
@@ -421,7 +445,7 @@ Checked per candle in this order (OWNER):
 | `commission` | Cost per trade, XAUUSD | 0 (placeholder) | — | OWNER (SQ-21) |
 | `fill_through_price` | Price units beyond an entry or TP limit needed to fill | 0 (touch) | 0.01 | OWNER |
 | `sl_anchor` | Low under which the stop sits | lowest low until the order | sweep low | OWNER (default until Yakitori answers) |
-| `cancel_c` | Cancellation rule c (opposite CISD) | `any` | `off` | PROVISIONAL (Yakitori question YQ-3) |
+| `cancel_c` | Cancellation rule c (opposite CISD) | `off` | `any` | OWNER (YQ-3 open) |
 | `sl_slippage_ticks` | Adverse slippage on SL stop fills | 0 | later | OWNER (unit: agent) |
 | `tick_size` | Price increment, per instrument | 0.001 (XAUUSD, HistData) | — | OWNER (SQ-27) |
 | `price_epsilon` | Float comparison tolerance (price units) | 1e-6 | — | OWNER |
@@ -478,11 +502,20 @@ is run counts as a trial (section 9).
     days); in-sample: 2021-01-01 to 2025-02-11;
   - "problem data period": 2026-06-28 to the end of the data, in neither in-sample nor holdout,
     reported separately;
-  - degraded data: 2023-01-23 to 2023-07-28 (the HistData 2023 file misses about four whole
-    hours per day from February to July), kept in-sample but flagged in every report;
+  - **excluded (owner, 2026-10-20): 2023-02-01 to 2023-07-31**, treated like the problem
+    period (in neither in-sample nor walk-forward; reported separately). The HistData 2023 file
+    misses 25.8% of the open 5M bars there, about four whole hours per day, concentrated in the
+    London and New York hours: 41–50% of every UTC hour from 10:00 to 20:00 and of 22:00–23:59
+    is missing, against 0.8% of 00:00–08:00. The sample would lean toward the Asian session.
+    The three one-hour holes of January 2023 stay in sample. The holdout boundary is unchanged;
   - a setup belongs to the period of its order placement time (PROVISIONAL).
   Reason: no backtest had run yet, so the boundary could still be moved without contaminating
   the holdout.
+- **R-V7 (OWNER rule, PROVISIONAL details)** Walk-forward windows are built inside each clean
+  in-sample block separately (2021-01-01 to 2023-01-31 and 2023-08-01 to 2025-02-11): train 6
+  months, test 2 months, step 2 months, complete windows only, so a window never spans the
+  excluded range and the two sides are never joined into one series. This gives 9 + 6 = 15
+  windows; the unused tails are January 2023 and 2025-02-01 to 2025-02-11.
 - **R-V4 (OWNER, `RULES.md` rule 17)** No result is called edge unless it passes the edge gate.
 - **R-V5 (OWNER, SQ-22)** Reports are in R. The edge comparison is a **random-entry baseline
   with identical exit rules** (same SL, TP, BE and cancellation logic). Until the owner makes a
@@ -533,7 +566,15 @@ Questions for Yakitori (asked by the owner; defaults apply until answered):
   stop under that lower low, or under the original sweep low? Default: under the lowest low
   (R-SM4). Frequency: 114 of 584 placed orders (19.5%); median extra risk 17%.
 - **YQ-3** Which "new bearish CISD" cancels a pending buy limit? Any close below the open of the
-  latest bullish run cancels most pullback entries (R-SM11).
+  latest bullish run cancels most pullback entries (R-SM11). Default since 2026-10-20: rule c
+  off; `any` runs as a comparison.
+
+Recorded frequencies (in sample, default parameters, run of 2026-10-20): same-candle sweep and
+shift in 81 of 2,888 setups that reached a shift (2.8%); the stop widened before the order in
+113 of 573 placed orders (19.7%), with extra risk against the sweep-low risk of p10 2%, p25 6%,
+median 17%, p75 32%, p90 47%, p95 76%, mean 27%, maximum 417% (23 orders up to 5%, 24 at
+5–10%, 26 at 10–25%, 30 at 25–50%, 6 at 50–100%, 4 above 100%). The planned R:R after costs is
+always computed with the widened stop (R-SM4, tested).
 
 ## 12. Decisions for review (PROVISIONAL)
 
@@ -566,6 +607,8 @@ Technical decisions taken by the implementing agent under the owner's working ru
 | R-E11 | SL slippage measured in ticks | Instrument-independent count; can be changed |
 | R-SM1–R-SM12 | State-machine conventions (bias checks, validity while waiting, placement time, 1H TP, rejections, order/position per candle, fill candle, break-even, holes, rule c variants, R definitions) | Literal readings of the owner's steps 1–9 with conservative choices where the order of events inside a candle is unknown |
 | R-V6 | A setup belongs to the period of its order placement | The decision to trade is made then |
+| R-V7 | Walk-forward details: per clean block, 2-month steps, complete windows only | Never joins data across the excluded range |
+| R-EN1–R-EN5 | Placement order and busy rule, holdout approval text, run files and trial log, predeclared grids, chain through excluded/problem periods | Reproducible, countable runs without touching the holdout |
 | R-P2, R-P4 | Trade-log fields and metric conventions (1R = initial risk, BE exits as own category) | Needed to make every number in the report reproducible |
 | R-V3a | Frozen holdout boundary, flag-guarded holdout runs, predeclared grid and selection rule | Prevents tuning on the holdout |
 | R-Q2 | Future-mutation and prefix-equivalence tests for every detector | Project rule for temporal code |

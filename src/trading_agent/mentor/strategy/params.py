@@ -26,7 +26,7 @@ class SetupParams:
     shift_timeout: int = 36
     doji_rule: DojiRule = "abs_body"
     cancel_a: bool = True
-    cancel_c: CancelC = "any"
+    cancel_c: CancelC = "off"
     buffer_atr: float = 0.0
     atr_period: int = 14
     min_rr: float = 1.5
@@ -41,6 +41,19 @@ class SetupParams:
     grid: SessionGrid = field(default_factory=SessionGrid)
 
     def __post_init__(self) -> None:
+        choices = {
+            "sweep_variant": ("TBS_only", "ANY"),
+            "tp_source": ("5m", "1h"),
+            "doji_rule": ("abs_body", "body_10pct"),
+            "breakeven": ("structure", "plus_1r"),
+            "sl_anchor": ("lowest_until_order", "sweep_low"),
+            "cancel_c": ("any", "off"),
+        }
+        for name, allowed in choices.items():
+            if getattr(self, name) not in allowed:
+                raise ValueError(f"{name} must be one of {allowed}")
+        if not isinstance(self.context_1h, bool) or not isinstance(self.cancel_a, bool):
+            raise ValueError("context_1h and cancel_a must be booleans")
         if self.k < 0 or self.shift_timeout < 0 or self.timeout_n < 1:
             raise ValueError("k and shift_timeout must be >= 0 and timeout_n >= 1")
         if self.context_valid_h < 0 or self.atr_period < 1:

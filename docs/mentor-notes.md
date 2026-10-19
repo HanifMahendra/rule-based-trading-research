@@ -82,8 +82,8 @@ The backtester uses the owner's defaults until Yakitori answers (spec section 11
    under the lowest wick (19.5% of placed orders are affected).*
 3. While the buy limit at the CISD waits, which "new bearish CISD" cancels it? Price coming back
    down to the CISD line almost always closes below the open of the latest small up-move first.
-   If that already counts, most pullback entries are cancelled before they fill. *Both readings
-   are tested until Yakitori answers.*
+   If that already counts, most pullback entries are cancelled before they fill. *Default since
+   2026-10-20 (owner): rule c is off; the strict reading is run as a comparison.*
 
 ### Visual convention
 

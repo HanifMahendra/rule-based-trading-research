@@ -24,6 +24,7 @@ from trading_agent.mentor.detectors.swings import (
     Swing,
     SwingSide,
     candle_directions,
+    confirmation_indices,
     intermediate_swings,
     minor_swings,
 )
@@ -37,6 +38,7 @@ class SideMarket:
     c1: Candles
     directions: NDArray[np.int8]
     minor_highs: tuple[Swing, ...]
+    minor_high_confirmations: NDArray[np.int64]
     sweeps: tuple[Sweep, ...]
     failed_sweeps: tuple[FailedSweep, ...]
     bsl_5m: Levels
@@ -86,6 +88,7 @@ def prepare_side(
         c1=c1,
         directions=candle_directions(c5, eps, params.doji_rule),
         minor_highs=highs,
+        minor_high_confirmations=confirmation_indices(highs),
         sweeps=found,
         failed_sweeps=failed,
         bsl_5m=levels(c5, intermediate_swings(c5, highs, eps), eps),
