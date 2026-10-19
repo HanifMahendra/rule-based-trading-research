@@ -1,7 +1,8 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.2 (draft)**, 2026-10-19. v0.2 records the owner's answers to SQ-1 to
-  SQ-4 and SQ-22, the float64/epsilon decision, and marks the loader rules PROVISIONAL.
+- Version: **spec v0.3 (draft)**, 2026-10-19. v0.2 recorded the owner's answers to SQ-1 to
+  SQ-4 and SQ-22 and the float64/epsilon decision. v0.3 records SQ-24 and SQ-25, confirms R-D5
+  and the time-based holdout, and adds `fill_through_ticks` and the per-instrument tick size.
 - Decision record: `docs/decisions/001-pivot-to-rule-based-setup.md`
 - This document is the **source of truth for the rule-based code**. Code that disagrees with it
   is a defect; a change of behavior starts with a change here, approved by the owner.
@@ -47,7 +48,7 @@ Framework: TTrades/ICT. (OWNER)
   is mixed in.
 - **R-D3 (OWNER)** Timestamps are stored in UTC and displayed in WIB (Asia/Jakarta, UTC+7).
 - **R-D4 (OWNER)** The loader validates columns, timezone, gaps and duplicates.
-- **R-D5 (PROVISIONAL)** Validation details, consistent with existing project conventions:
+- **R-D5 (OWNER, confirmed 2026-10-19)** Validation details:
   - the CSV's source timezone is a required, explicit parameter (`UTC` for Dukascopy).
     Timestamps without an offset are interpreted in it; timestamps with an offset are converted;
     mixing both fails;
@@ -61,11 +62,14 @@ Framework: TTrades/ICT. (OWNER)
   - gaps are **reported, never filled** (no forward fill or backfill). The report separates
     gaps expected from the market calendar (weekend, daily break, modeled holidays) from
     unexpected gaps;
-  - flat zero-volume bars (`open = high = low = close`, volume 0) are counted and reported, not
-    removed.
-- **R-D5a (PROVISIONAL, SQ-24)** A 5M bar that opens while the market calendar is closed fails
-  the load by default (it would otherwise enter swings as a fabricated candle). An explicit
-  option drops such bars and lists them in the report.
+  - flat zero-volume bars (`open = high = low = close`, volume 0) inside open sessions are
+    counted and reported, not removed.
+- **R-D5a (OWNER, SQ-24)** Bars that open while the market calendar is closed:
+  - a flat zero-volume bar (filler, as some exports produce) is dropped, and the number dropped
+    is reported;
+  - any other bar (price movement or volume) fails the load with a clear message: it indicates
+    that the calendar assumptions do not match the source. There is no option to keep or drop
+    such bars.
 - **R-D6 (OWNER)** Volume is tick volume for CFD/FX and is never a required feature.
 - **R-D7 (OWNER, SQ-2)** 1H/4H candles follow the TradingView forex/metals grid: candles are
   aligned to a session anchor of **17:00 America/New_York** in New York wall-clock time (so the
@@ -210,6 +214,11 @@ Checked per candle in this order (OWNER):
 
 - **R-E1 (OWNER)** Signals come only from closed candles.
 - **R-E2 (OWNER)** A buy limit fills if the candle's `low ≤ limit price`.
+- **R-E2a (OWNER, SQ-25)** Fill strictness is a parameter separate from the epsilon:
+  `fill_through_ticks` (default 0 = touch fills; variant 1 tick). A buy limit fills when
+  `low ≤ limit − fill_through_ticks × tick_size` (within epsilon); a sell limit when
+  `high ≥ limit + fill_through_ticks × tick_size`. It applies to entry limit orders only
+  (SQ-26 asks about the TP exit).
 - **R-E3 (OWNER)** If SL and TP are both touched in the same candle, SL is assumed first.
 - **R-E4 (OWNER)** Cost per trade = spread + commission, parameters per instrument.
 - **R-E5 (OWNER)** One active position per instrument.
@@ -219,8 +228,11 @@ Checked per candle in this order (OWNER):
   exit is at that open (worse than SL). If it opens beyond TP, the exit is at TP (no
   improvement). Swap/financing is not modeled in this phase and is reported as a limitation.
 - **R-E9 (OWNER)** Prices are float64. Every price comparison in trading logic (fill, SL, TP,
-  sweep, close-back, structure breaks) uses an epsilon tolerance, never exact equality. The
-  epsilon value per instrument is SQ-25.
+  sweep, close-back, structure breaks) uses an epsilon tolerance, never exact equality.
+  Epsilon = `1e-6` in price units (SQ-25); it only absorbs float noise and must stay below half
+  a tick.
+- **R-E10 (OWNER, SQ-25)** `tick_size` is a parameter per instrument. Its XAUUSD value for the
+  Dukascopy source is SQ-27.
 - **R-E8 (PROPOSED, SQ-19)** While a setup has a pending order or an open position, new setups
   on the same instrument are not taken; they are logged as `skipped_busy`.
 
@@ -238,6 +250,9 @@ Checked per candle in this order (OWNER):
 | `timeout_n` | Pending-order timeout (5M candles) | unknown | — | OPEN (SQ-17) |
 | `breakeven` | BE trigger | structure | +1R | OWNER |
 | `spread`, `commission` | Cost per trade, per instrument | unknown | — | OPEN (SQ-21) |
+| `fill_through_ticks` | Ticks price must trade beyond an entry limit | 0 (touch) | 1 | OWNER |
+| `tick_size` | Price increment, per instrument | unknown for XAUUSD | — | OPEN (SQ-27) |
+| `price_epsilon` | Float comparison tolerance (price units) | 1e-6 | — | OWNER |
 
 The mandatory comparisons (section 8) span `sweep_variant × context_1h × cancel_a` = 8
 configurations. Every configuration that is run counts as a trial (section 9).
@@ -278,7 +293,8 @@ configurations. Every configuration that is run counts as a trial (section 9).
   explicit flag, and each holdout evaluation is recorded in the experiment log
   (`artifacts/experiments/log.jsonl`). The walk-forward parameter grid and the selection
   criterion on each training window are predeclared (proposal: expectancy in R with a minimum
-  trade count). "25%" is measured in time (proposal) rather than in bars.
+  trade count).
+- **R-V3b (OWNER, confirmed 2026-10-19)** "25%" is measured in time, not in bars.
 - **R-V4 (OWNER, `RULES.md` rule 17)** No result is called edge unless it passes the edge gate.
 - **R-V5 (OWNER, SQ-22)** Reports are in R. The edge comparison is a **random-entry baseline
   with identical exit rules** (same SL, TP, BE and cancellation logic). Until the owner makes a
@@ -308,11 +324,15 @@ Answered for the **loader** (2026-10-19):
 
 Raised while building the loader:
 
-- **SQ-24** Bars inside calendar-closed windows: fail the load (current default) or drop and
-  report them? Real Dukascopy sessions may differ from the `metals_calendar` assumptions
-  (Sunday 18:00 open, 17:00-18:00 New York daily break, Christmas/New Year closed).
-- **SQ-25** Epsilon for price comparisons per instrument (proposal for XAUUSD: `1e-6` in price
-  units, far below the 0.001 price step).
+- **SQ-24** Answered: flat zero-volume bars in closed windows are dropped and counted; moving
+  bars there fail the load (R-D5a).
+- **SQ-25** Answered: epsilon `1e-6`; `fill_through_ticks` (default 0, variant 1) separate from
+  it; tick size per instrument (R-E2a, R-E9, R-E10). Correction: v0.2 called 0.001 the XAUUSD
+  price step; that was not verified.
+- **SQ-26** Does `fill_through_ticks` also apply to the TP exit (a limit order too), or does TP
+  fill on touch? Proposal: same rule as the entry, which is the conservative choice.
+- **SQ-27** XAUUSD `tick_size` for the Dukascopy data. It can be read from the decimal places of
+  the owner's CSV once it is available.
 
 Needed before the **detectors**:
 

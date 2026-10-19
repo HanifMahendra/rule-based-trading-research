@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import numpy as np
@@ -23,8 +22,6 @@ REQUIRED_COLUMNS = ("timestamp", "open", "high", "low", "close", "volume")
 PRICE_COLUMNS = ("open", "high", "low", "close")
 _OFFSET = re.compile(r"(?:Z|[+-]\d{2}:?\d{2})$")
 _SHOWN = 5
-
-ClosedSessionBars = Literal["fail", "drop"]
 
 
 class DataLoadError(ValueError):
@@ -57,8 +54,10 @@ class LoadReport:
     last_open: pd.Timestamp
     ignored_columns: tuple[str, ...]
     exact_duplicates_removed: tuple[pd.Timestamp, ...]
-    closed_session_bars_dropped: tuple[pd.Timestamp, ...]
+    closed_session_flat_bars_dropped: int
+    """Flat zero-volume bars inside calendar-closed windows, dropped (R-D5a)."""
     flat_zero_volume_bars: int
+    """Flat zero-volume bars inside open sessions, kept."""
     gaps: tuple[Gap, ...]
 
     @property
@@ -84,7 +83,6 @@ def load_5m_csv(
     source_timezone: str,
     calendar: MarketCalendar,
     timestamp_format: str | None = None,
-    closed_session_bars: ClosedSessionBars = "fail",
 ) -> Bars5m:
     raw = pd.read_csv(path, dtype=str, keep_default_na=False)
     return validate_5m_frame(
@@ -92,7 +90,6 @@ def load_5m_csv(
         source_timezone=source_timezone,
         calendar=calendar,
         timestamp_format=timestamp_format,
-        closed_session_bars=closed_session_bars,
         source=str(path),
     )
 
@@ -103,11 +100,8 @@ def validate_5m_frame(
     source_timezone: str,
     calendar: MarketCalendar,
     timestamp_format: str | None = None,
-    closed_session_bars: ClosedSessionBars = "fail",
     source: str = "<frame>",
 ) -> Bars5m:
-    if closed_session_bars not in ("fail", "drop"):
-        raise ValueError("closed_session_bars must be 'fail' or 'drop'")
     try:
         ZoneInfo(source_timezone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
@@ -146,27 +140,23 @@ def validate_5m_frame(
             f"{frame['timestamp'].iloc[position - 1].isoformat()}"
         )
 
+    # R-D5a: flat zero-volume filler bars in closed windows are dropped and counted; a bar that
+    # moves (or has volume) while the calendar says closed means the calendar is wrong.
     closed = ~open_mask(calendar, pd.DatetimeIndex(frame["timestamp"]))
-    dropped: tuple[pd.Timestamp, ...] = ()
+    flat = _flat_zero_volume(frame)
+    moving = closed & ~flat.to_numpy()
+    if moving.any():
+        raise DataLoadError(
+            f"{int(moving.sum())} bars with price movement or volume open while {calendar.name} "
+            f"is closed: {_listing(frame.loc[moving, 'timestamp'])}. The market calendar "
+            "assumptions (Sunday open, daily break, holidays) probably do not match this source"
+        )
     if closed.any():
-        closed_times = frame.loc[closed, "timestamp"]
-        if closed_session_bars == "fail":
-            raise DataLoadError(
-                f"{int(closed.sum())} bars open while {calendar.name} is closed: "
-                f"{_listing(closed_times)}. Check the calendar, or load with "
-                "closed_session_bars='drop' to drop and report them"
-            )
-        dropped = tuple(pd.Timestamp(ts) for ts in closed_times)
         frame = frame.loc[~closed].reset_index(drop=True)
+        flat = flat.loc[~closed].reset_index(drop=True)
         if frame.empty:
             raise DataLoadError("The input has no rows inside open sessions")
 
-    flat = (
-        (frame["open"] == frame["high"])
-        & (frame["high"] == frame["low"])
-        & (frame["low"] == frame["close"])
-        & (frame["volume"] == 0)
-    )
     report = LoadReport(
         source=source,
         source_timezone=source_timezone,
@@ -177,7 +167,7 @@ def validate_5m_frame(
         last_open=pd.Timestamp(frame["timestamp"].iloc[-1]),
         ignored_columns=ignored,
         exact_duplicates_removed=duplicates,
-        closed_session_bars_dropped=dropped,
+        closed_session_flat_bars_dropped=int(closed.sum()),
         flat_zero_volume_bars=int(flat.sum()),
         gaps=_gaps(frame["timestamp"], calendar),
     )
@@ -253,6 +243,16 @@ def _check_values(frame: pd.DataFrame) -> None:
         raise DataLoadError(
             f"low above open or close at {_listing(frame.loc[bad_low, 'timestamp'])}"
         )
+
+
+def _flat_zero_volume(frame: pd.DataFrame) -> pd.Series:
+    flat: pd.Series = (
+        (frame["open"] == frame["high"])
+        & (frame["high"] == frame["low"])
+        & (frame["low"] == frame["close"])
+        & (frame["volume"] == 0)
+    )
+    return flat
 
 
 def _remove_exact_duplicates(

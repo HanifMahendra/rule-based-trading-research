@@ -1,5 +1,28 @@
 # Architecture Decision Log
 
+## 2026-10-19 — Closed-window fillers, epsilon and fill strictness (SQ-24, SQ-25)
+
+**Context:** Owner answers after stage 2 review.
+
+**Decisions:**
+- *SQ-24 (supersedes the stage 2 fail/drop option):* flat zero-volume bars inside
+  calendar-closed windows are dropped and counted (`closed_session_flat_bars_dropped`). A bar
+  with movement or volume inside a closed window fails the load with a message that the
+  calendar assumptions probably do not match the source. The `closed_session_bars` parameter
+  and the `--drop-closed-session-bars` flag are removed.
+- *SQ-25:* price comparisons use an absolute epsilon of `1e-6` (`mentor/prices.py`). Fill
+  strictness is separate: `fill_through_ticks` (default 0 = touch fills, variant 1 tick) with a
+  per-instrument `tick_size` (`InstrumentSpec`, which rejects an epsilon of half a tick or more).
+- R-D5 loader validation and the time-based 25% holdout are confirmed by the owner.
+- The backup ref `refs/original/refs/heads/main` from the CLAUDE.md rewrite was deleted with
+  the owner's approval.
+- *Push policy addition:* before any push the owner reviews `git grep -i claude` and the full
+  messages of every commit to be pushed; commits must carry no co-author trailer or
+  Claude/Claude Code attribution.
+
+**Consequences:** Spec v0.3. The XAUUSD tick size (SQ-27) and whether TP exits also use
+`fill_through_ticks` (SQ-26) are open.
+
 ## 2026-10-19 — Mentor backtester stage 2: 5M loader and 1H/4H resampling
 
 **Context:** Owner approved the module plan (`src/trading_agent/mentor/`) and answered SQ-1 to

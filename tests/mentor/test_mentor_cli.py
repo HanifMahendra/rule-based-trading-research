@@ -41,7 +41,7 @@ def test_mentor_load_prints_summary(
     assert summary["candles"]["4h"]["grid_anchor"] == "17:00"
     assert summary["candles"]["4h"]["incomplete"] == 1  # the 14:00 UTC candle
     assert summary["candles"]["1h"]["incomplete"] == 1
-    assert summary["closed_session_bars_dropped"] == 0
+    assert summary["closed_session_flat_bars_dropped"] == 0
 
 
 def test_mentor_verify_htf_reports_and_fails_on_mismatch(

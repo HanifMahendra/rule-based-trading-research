@@ -227,43 +227,71 @@ def test_weekend_gap_is_expected(bars: BarFactory) -> None:
     assert gap.expected
 
 
-def test_bar_inside_a_closed_session_fails_by_default(bars: BarFactory) -> None:
-    raw = _raw(bars("2024-01-12 21:00", "2024-01-12 22:00"))
-    saturday = raw.iloc[[-1]].copy()
-    saturday["timestamp"] = "2024-01-13 10:00:00"
-    raw = pd.concat([raw, saturday], ignore_index=True)
+def _with_weekend_fillers(raw: pd.DataFrame, price: float = 2000.0) -> pd.DataFrame:
+    """Append Dukascopy-style flat zero-volume bars for Friday 22:00 to Sunday 23:00 UTC."""
+    slots = pd.date_range("2024-01-12 22:00", "2024-01-14 23:00", freq="5min", inclusive="left")
+    fillers = pd.DataFrame(
+        {
+            "timestamp": slots.strftime("%Y-%m-%d %H:%M:%S"),
+            "open": price,
+            "high": price,
+            "low": price,
+            "close": price,
+            "volume": 0.0,
+        }
+    )
+    combined = pd.concat([raw, fillers], ignore_index=True)
+    return combined.sort_values("timestamp", ignore_index=True)
 
-    with pytest.raises(DataLoadError, match="closed"):
+
+def test_flat_zero_volume_bars_in_closed_windows_are_dropped_and_counted(
+    bars: BarFactory,
+) -> None:
+    raw = _with_weekend_fillers(_raw(bars("2024-01-12 20:00", "2024-01-15 01:00")))
+
+    report = _validate(raw).report
+
+    assert report.closed_session_flat_bars_dropped == 588  # 49 hours of 5M slots
+    assert report.rows_loaded == report.rows_read - 588
+    assert report.flat_zero_volume_bars == 0
+    (weekend,) = report.gaps
+    assert weekend.expected
+
+
+def test_moving_bar_in_a_closed_window_fails_with_a_calendar_hint(bars: BarFactory) -> None:
+    raw = _with_weekend_fillers(_raw(bars("2024-01-12 20:00", "2024-01-15 01:00")))
+    saturday = raw["timestamp"] == "2024-01-13 10:00:00"
+    raw.loc[saturday, "high"] = 2001.0
+
+    with pytest.raises(DataLoadError, match="calendar assumptions"):
         _validate(raw)
 
-    loaded = _validate(raw, closed_session_bars="drop")
-    assert loaded.report.closed_session_bars_dropped == (
-        pd.Timestamp("2024-01-13 10:00", tz="UTC"),
-    )
-    assert loaded.report.rows_loaded == 12
+
+def test_flat_bar_with_volume_in_a_closed_window_fails(bars: BarFactory) -> None:
+    raw = _with_weekend_fillers(_raw(bars("2024-01-12 20:00", "2024-01-15 01:00")))
+    raw.loc[raw["timestamp"] == "2024-01-13 10:00:00", "volume"] = 3.0
+
+    with pytest.raises(DataLoadError, match="2024-01-13T10:00:00"):
+        _validate(raw)
 
 
-def test_dropping_every_bar_fails(bars: BarFactory) -> None:
-    raw = _raw(bars(f"{MONDAY} 00:00", f"{MONDAY} 00:15"))
-    raw["timestamp"] = ["2024-01-13 10:00:00", "2024-01-13 10:05:00", "2024-01-13 10:10:00"]
+def test_only_closed_window_fillers_fail(bars: BarFactory) -> None:
+    raw = _with_weekend_fillers(_raw(bars(f"{MONDAY} 00:00", f"{MONDAY} 00:15")).iloc[0:0])
     with pytest.raises(DataLoadError, match="no rows"):
-        _validate(raw, closed_session_bars="drop")
+        _validate(raw)
 
 
-def test_flat_zero_volume_bars_are_counted_not_removed(bars: BarFactory) -> None:
+def test_flat_zero_volume_bars_in_open_sessions_are_counted_not_removed(
+    bars: BarFactory,
+) -> None:
     raw = _raw(bars(f"{MONDAY} 00:00", f"{MONDAY} 00:30"))
     raw.loc[1, ["open", "high", "low", "close", "volume"]] = [2000.0, 2000.0, 2000.0, 2000.0, 0.0]
 
     loaded = _validate(raw)
 
     assert loaded.report.flat_zero_volume_bars == 1
+    assert loaded.report.closed_session_flat_bars_dropped == 0
     assert loaded.report.rows_loaded == 6
-
-
-def test_unknown_closed_bar_policy_fails(bars: BarFactory) -> None:
-    raw = _raw(bars(f"{MONDAY} 00:00", f"{MONDAY} 00:15"))
-    with pytest.raises(ValueError, match="closed_session_bars"):
-        _validate(raw, closed_session_bars="keep")
 
 
 def test_unknown_source_timezone_fails(bars: BarFactory) -> None:

@@ -99,11 +99,6 @@ def _add_mentor_data_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--source-timezone", required=True, help="Timezone of naive timestamps")
     command.add_argument("--timestamp-format", help="strptime format; ISO 8601 by default")
     command.add_argument("--calendar", choices=CALENDAR_CHOICES, default="metals")
-    command.add_argument(
-        "--drop-closed-session-bars",
-        action="store_true",
-        help="Drop and report bars inside calendar-closed windows instead of failing",
-    )
     command.add_argument("--grid-anchor", type=time.fromisoformat, default=time(17, 0))
     command.add_argument("--grid-timezone", default="America/New_York")
 
@@ -209,7 +204,6 @@ def _run_mentor_data_command(args: argparse.Namespace) -> None:
         source_timezone=args.source_timezone,
         calendar=calendar_by_name(args.calendar),
         timestamp_format=args.timestamp_format,
-        closed_session_bars="drop" if args.drop_closed_session_bars else "fail",
     )
     grid = SessionGrid(anchor=args.grid_anchor, timezone=args.grid_timezone)
     if args.command == "mentor-load":

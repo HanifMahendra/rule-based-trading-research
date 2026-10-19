@@ -42,10 +42,7 @@ def load_summary(bars: Bars5m, candles: tuple[HtfBars, ...]) -> dict[str, Any]:
         **_times("last_open", report.last_open),
         "ignored_columns": list(report.ignored_columns),
         "exact_duplicates_removed": len(report.exact_duplicates_removed),
-        "closed_session_bars_dropped": len(report.closed_session_bars_dropped),
-        "closed_session_bars_dropped_first": [
-            ts.isoformat() for ts in report.closed_session_bars_dropped[:MAX_LISTED]
-        ],
+        "closed_session_flat_bars_dropped": report.closed_session_flat_bars_dropped,
         "flat_zero_volume_bars": report.flat_zero_volume_bars,
         "gaps_expected": len(report.gaps) - len(unexpected),
         "gaps_unexpected": len(unexpected),

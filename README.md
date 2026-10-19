@@ -133,8 +133,10 @@ Dukascopy CSV under the ignored `data/` directory, then:
 ```
 
 Dukascopy exports such as `08.01.2024 00:00:00.000` need
-`--timestamp-format "%d.%m.%Y %H:%M:%S.%f"`. Bars inside calendar-closed windows fail the load
-unless `--drop-closed-session-bars` is given. The reference CSV holds candle open times in the
+`--timestamp-format "%d.%m.%Y %H:%M:%S.%f"`. Flat zero-volume bars inside calendar-closed
+windows are dropped and counted; a bar that moves while the calendar says closed fails the load,
+because it means the calendar assumptions do not match the source. The reference CSV holds
+candle open times in the
 chart's timezone with `timestamp, open, high, low, close`; the command exits with code 1 if any
 candle is missing or differs by more than the tolerance.
 
