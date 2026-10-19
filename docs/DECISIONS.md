@@ -1,5 +1,32 @@
 # Architecture Decision Log
 
+## 2026-10-20 — Stage 6: in-sample report (holdout closed)
+
+**Context:** Owner-approved report plan: fixed main result for the four pre-registered
+configurations, the 48-run grid as description, walk-forward selection as a secondary analysis,
+two random-entry baselines, bootstrap intervals, trial count. In sample only.
+
+**Result (`reports/xauusd_in_sample_2026-10-20.md`, code `c849465`, clean tree):**
+- All four main configurations have a negative expectancy after costs with 95% intervals below
+  zero: ANY with 1H context −0.234 R per trade [−0.380, −0.085] over 360 trades; ANY without
+  context −0.265 (521); TBS_only −0.374 (269) and −0.371 (397). Win rate 12–15% against a
+  break-even win rate of 21–23%; about 38% of the trades leave at break-even.
+- The real setup is not better than random entry with the same geometry and exits (ANY with
+  context at the 53rd percentile of the bias-aligned baseline; TBS_only at the 5th–13th, i.e.
+  worse). The bias-aligned and unfiltered baselines are almost identical, so the 4H bias adds
+  nothing measurable here.
+- Costs dominate: the median risk is about 2.0 price units, so the 0.30 spread costs about
+  0.15R per trade; ANY with context moves from −0.154 (spread 0.20) to −0.379 (0.50).
+- Walk-forward tuning does not add value (tuned −0.355 vs fixed −0.269 on the same test
+  windows for ANY with context; no better for the others).
+- The TS subset of ANY with context is +0.136 [−0.175, +0.465] over 98 trades: a post-hoc
+  split among 369 trials with an interval spanning zero, not evidence.
+- 369 mentor backtest runs are logged (368 distinct parameter sets). Not an edge-gate
+  evaluation. Trade logs audited: net R recomputed from prices, exit prices consistent.
+
+**Consequences:** No holdout run is made; whether to run the pre-registered holdout, and what
+to change first, are owner decisions.
+
 ## 2026-10-20 — Holdout pre-registration (before any in-sample performance number)
 
 **Context:** The owner approved the report plan with a fixed default configuration as the main

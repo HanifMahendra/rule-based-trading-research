@@ -71,6 +71,10 @@ before any shift. A deeper TS sweep followed (18:15 WIB, low 4,176.155, shift 18
 to the entry. The 4H bias turned bullish at 16:00 WIB that day (it had been reset to neutral by
 a data hole on 2026-09-28). Whether Yakitori's OANDA trade filled cannot be told from HistData.
 
+In the backtest (problem period, configuration without 1H context) the 18:40 WIB order
+was cancelled by rule a: the target 4,202.045 was touched at 19:30 WIB before the entry filled.
+With the 1H context the setup was rejected (no context candle).
+
 ### Open questions for Yakitori (asked by the owner on 2026-10-20)
 
 The backtester uses the owner's defaults until Yakitori answers (spec section 11, YQ-1 to YQ-3).
