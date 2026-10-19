@@ -1,5 +1,37 @@
 # Architecture Decision Log
 
+## 2026-10-19 — HistData source, detector answers and new working mode (spec v0.5)
+
+**Context:** The owner pushed the reviewed history (remote `main` = `db6c8c6`), replaced the
+DNS-blocked Dukascopy with HistData.com, answered SQ-5 to SQ-21, added the mentor's examples and
+changed the working mode.
+
+**Decisions and actions:**
+- *Data:* HistData XAUUSD M1 bid, 2024-01 to 2026-10-16 (12 archives, SHA256 in
+  `data/raw/histdata/manifest.json`, not committed). `mentor/data/histdata.py` and
+  `sia mentor-histdata` validate the M1 bars with the loader rules (generalized to any bar length
+  that divides an hour), convert the clock, aggregate to 5M and write a UTC CSV plus manifest.
+- *Clock (PROVISIONAL, R-D1b):* the data contradicts the stated fixed UTC-5; it is London wall
+  time minus five hours (daily break, Sunday open and payroll spikes follow EU summer time; fixed
+  UTC-5 would put 25,782 moving M1 bars in the daily break, London minus 5 puts none).
+- *Data defects (PROVISIONAL, R-D1d, R-D1e):* 837 conflicting re-sent minutes since 2026-06-28
+  are dropped with their 460 5M slots; a skipped source hour on each EU summer-time Sunday leaves
+  the week-opening 4H candle incomplete.
+- *Result:* 197,570 5M bars; 686 expected and 354 unexpected gaps (309 from excluded slots, 36
+  holidays/early closes/outages, 9 short); 283 incomplete 1H and 195 incomplete 4H candles;
+  136 of 145 week-opening 4H candles complete; the three TradingView candle open times are
+  present and complete. XAUUSD `tick_size` = 0.001 (SQ-27).
+- *Spec v0.5:* owner answers SQ-5 to SQ-21 (strict swings, minor 4H bias with neutral start,
+  1H context on the candle containing the penetration, unswept 5M intermediate liquidity,
+  disjoint TS/TBS with `sweep_variant ∈ {TBS_only, ANY}`, shift on the last confirmed minor
+  swing high, CISD from the first candle of the run, placeholders for `min_rr`/spread/commission
+  with spread sensitivity). Remaining agent proposals became PROVISIONAL and are listed in the
+  spec's section 12.
+- *Mentor material:* `docs/mentor-notes.md` and `docs/mentor-examples/` (six screenshots).
+- *Working mode:* technical decisions are taken by the implementing agent, documented as
+  PROVISIONAL; the owner is asked only about mentor-only questions, irreversible actions and
+  cost/broker numbers (`AGENTS.md`).
+
 ## 2026-10-19 — Message fixes, LF messages, SQ-26 and grid confirmation
 
 **Context:** Owner approved correcting two stale commit messages and answered SQ-26; the

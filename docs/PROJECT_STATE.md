@@ -5,14 +5,10 @@ Last updated: 2026-10-19 (Asia/Jakarta)
 ## Current phase
 
 **Rule-based backtester for the mentor's setup, no ML** (`docs/decisions/001`, 2026-10-19).
-Stage 1 (specification, `docs/setup-spec.md` v0.4) and stage 2 (5M CSV loader and 1H/4H
-resampling, `src/trading_agent/mentor/data/`) of 6 are done. The 17:00 New York 4H grid is
-confirmed against the owner's TradingView observations. Stage 2 is verified on synthetic data
-only: the Dukascopy download is blocked by the internet provider's DNS, so no XAUUSD CSV is
-present yet. Owner checkpoint: review of stage 2, then the
-detector-stage questions SQ-5 to SQ-12 and SQ-27. Epsilon price comparisons, the
-`fill_through_ticks` limit-fill rule (entries and TP) and SL stop/slippage helpers (`mentor/prices.py`, `mentor/instruments.py`) exist and
-are tested; the engine that uses them does not exist yet.
+Stages 1 (spec v0.5) and 2 (data) are done; stage 3 (detectors) is next. Data: HistData.com
+XAUUSD M1 bid 2024-01 to 2026-10-16, converted to 197,570 UTC 5M bars (`data/xauusd_5m.csv`,
+not committed). The 4H grid is confirmed against TradingView and on the real candles. Remote
+`main` was pushed at `db6c8c6`; later commits are local.
 
 > **Superseded by docs/decisions/001**: the paragraph below describes the state before the
 > pivot. The Step 8 design is no longer awaiting approval, and the five-instrument target no
@@ -94,8 +90,8 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 ## Test status
 
 - Ruff: passed.
-- Mypy strict mode: passed for 43 source files.
-- Pytest: 258 passed; total measured coverage 96%; governance 100%, cache 98% (the POSIX
+- Mypy strict mode: passed for 44 source files.
+- Pytest: 270 passed; total measured coverage 95%; governance 100%, cache 98% (the POSIX
   hard-link branch cannot run on Windows); mentor loader, prices and instruments 100%,
   resample 98% (two defensive guards unreachable with validated input).
 - Mentor stage 2: column/timezone/offset/DST/grid/duplicate/order/OHLC validation, gap
@@ -168,10 +164,9 @@ Pushing the prepared CI workflow needs the owner's permission.
 ## Decisions requiring user input
 
 - PostgreSQL stays dormant until the owner decides otherwise.
-- Open questions in `docs/setup-spec.md` section 11: SQ-5 to SQ-12 and SQ-27 before the
-  detectors; SQ-13 to SQ-21 before the engine; SQ-22 (final edge gate) and SQ-23 later.
-  SQ-1 to SQ-4 and SQ-24 to SQ-26 are answered.
-- How to obtain the Dukascopy XAUUSD 5M data: the provider's DNS blocks the datafeed host.
+- Open in `docs/setup-spec.md`: SQ-22 (final edge-gate form, before any edge claim) and SQ-28
+  (US30 source). Everything else is answered; the agent's technical decisions are listed for
+  review in the spec's section 12 (PROVISIONAL).
 - Before any push: the owner reviews `git grep -i claude` and the full messages of every commit
   to be pushed; no co-author trailer or Claude/Claude Code attribution is allowed.
 - TTrades concept definitions (the owner's Pine Script files) before detector work.

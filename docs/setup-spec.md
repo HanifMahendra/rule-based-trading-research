@@ -1,9 +1,11 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.4 (draft)**, 2026-10-19. v0.4 confirms the 4H grid against TradingView
-  (SQ-2) and records SQ-26 (TP fill rule, SL stop orders, SL slippage). Earlier: v0.2 recorded the owner's answers to SQ-1 to
-  SQ-4 and SQ-22 and the float64/epsilon decision. v0.3 records SQ-24 and SQ-25, confirms R-D5
-  and the time-based holdout, and adds `fill_through_ticks` and the per-instrument tick size.
+- Version: **spec v0.5 (draft)**, 2026-10-19. v0.5 records the owner's answers to SQ-5 to
+  SQ-21, replaces Dukascopy with HistData.com (SQ-1), sets the XAUUSD tick size (SQ-27) and adds
+  section 12, "Decisions for review". Earlier: v0.4 confirmed the 4H grid (SQ-2) and SQ-26; v0.3
+  SQ-24/SQ-25; v0.2 SQ-1 to SQ-4 and SQ-22.
+- Companion notes: `docs/mentor-notes.md` (the mentor's answers and real examples; screenshots
+  in `docs/mentor-examples/`).
 - Decision record: `docs/decisions/001-pivot-to-rule-based-setup.md`
 - This document is the **source of truth for the rule-based code**. Code that disagrees with it
   is a defect; a change of behavior starts with a change here, approved by the owner.
@@ -16,11 +18,13 @@ Every rule has an identifier (`R-…`) that code, tests and trade logs refer to.
 status:
 
 - **OWNER** — stated by the owner. Implemented as written.
-- **PROPOSED** — the implementing agent's reading or a gap filled by the agent. Not implemented
-  until the owner confirms it; the linked open question (`SQ-n`, section 11) states the choice.
+- **PROPOSED** — used up to v0.4 for agent proposals awaiting an answer; since v0.5 none
+  remain (technical ones became PROVISIONAL).
 - **OPEN** — cannot be implemented until the owner answers the linked question.
-- **PROVISIONAL** — an agent proposal implemented with the owner's go-ahead for that stage;
-  the owner may still revise it, which then changes the code.
+- **PROVISIONAL** — a technical decision made by the implementing agent (owner's working rule
+  of 2026-10-19), with its reason written here and listed in section 12 for review. The owner may
+  revise it, which then changes the code. "Based on mentor examples" marks owner rules that were
+  reconstructed from the mentor's charts.
 
 Long setups are specified below. **Short setups are the exact mirror** (high ↔ low, above ↔
 below, bullish ↔ bearish, SSL ↔ BSL, buy ↔ sell). (OWNER)
@@ -33,7 +37,7 @@ Framework: TTrades/ICT. (OWNER)
 |---|---|---|
 | Instruments | XAUUSD first, then US30 | OWNER |
 | Timeframes | 4H bias, 1H context, 5M execution | OWNER |
-| Source | One broker/source, used consistently for each instrument. XAUUSD: Dukascopy 5M bid | OWNER |
+| Source | One source, used consistently for each instrument. XAUUSD: HistData.com M1 bid | OWNER |
 | Sessions | All sessions. Optional later variant: high-impact US news filter | OWNER |
 | Direction | Long when 4H bias is bullish, short when bearish (mirror) | OWNER |
 | Positions | At most one active position per instrument | OWNER |
@@ -43,14 +47,44 @@ Framework: TTrades/ICT. (OWNER)
 
 - **R-D1 (OWNER)** Input is a 5M OHLCV CSV with columns
   `timestamp, open, high, low, close, volume`, stored under the ignored root `data/` directory.
-- **R-D1a (OWNER, SQ-1)** XAUUSD source: Dukascopy 5M, **bid** prices, timestamps in **UTC**.
-  The owner supplies the CSV; no downloader is built.
+- **R-D1a (OWNER, SQ-1, revised 2026-10-19)** XAUUSD source: **HistData.com** ASCII M1, bid
+  prices, 2024-01 to the latest month available. It replaces Dukascopy, whose data host is
+  blocked by the internet provider's DNS; the owner ruled out bypassing the block. Raw archives
+  are kept unmodified under `data/raw/histdata/` with SHA256 hashes in a manifest; nothing in
+  `data/` is committed.
+- **R-D1b (PROVISIONAL)** HistData clock = **Europe/London wall time minus 5 hours** (UTC-5 in
+  winter, UTC-4 while London is on BST), not the fixed UTC-5 ("EST without DST") stated by the
+  source and assumed by the owner. Evidence from the data (2024-01 to 2026-10): (1) the daily
+  break is at raw 17:00-18:00 all year, and shifts to 16:00-17:00 only in the weeks when US and
+  EU daylight saving disagree; (2) the Sunday open moves the same way; (3) US payroll volatility
+  (08:30 New York) sits at raw 08:30 in winter and summer, and at 07:30 on 2024-11-01, the week
+  when only the EU had left summer time; (4) with fixed UTC-5, 25,782 M1 bars with price
+  movement fall inside the metals calendar's daily break; with London minus 5 there are none.
+- **R-D1c (PROVISIONAL)** M1 to 5M: the HistData M1 bars are validated with the loader rules
+  (R-D5, on a 1-minute grid), then aggregated to 5M bars labeled by open time (open first, high
+  max, low min, close last); a 5-minute slot without M1 bars stays absent (never filled). A 5M
+  bar built from fewer than five M1 bars (a minute without quotes) is kept as a normal bar
+  (143 of 197,570). The result is a UTC 5M CSV (`sia mentor-histdata`) that the 5M loader reads
+  with `--source-timezone UTC`.
+- **R-D1d (PROVISIONAL)** Re-sent minutes: since 2026-06-28 the HistData files contain minutes
+  sent again out of order with different values (837 minutes up to 2026-10-16). Every row of a
+  conflicting minute is dropped and the whole 5M slot containing it is excluded (460 slots), so
+  no bar is built from doubtful data; the holes are unexpected gaps and make the 1H/4H candles
+  around them incomplete (no signals). Distinct rows that are merely out of order are sorted
+  (2 rows). Exact duplicates (60 minutes each at the EU end of summer time in 2024 and 2025) are
+  removed by the loader.
+- **R-D1e (PROVISIONAL)** On the Sunday when EU summer time starts, the source clock skips raw
+  19:00-19:59 (2024-03-31, 2025-03-30, 2026-03-29). With R-D1b this is a one-hour hole at
+  19:00 New York; the week-opening 4H candle is then incomplete (24 of 36 bars) and gives no
+  signal. The alternative reading (the source opens one hour late) was rejected because it
+  would make those three Sundays the only ones opening at 19:00 New York.
 - **R-D2 (OWNER)** The 1H and 4H series are resampled from the same 5M source; no other source
   is mixed in.
 - **R-D3 (OWNER)** Timestamps are stored in UTC and displayed in WIB (Asia/Jakarta, UTC+7).
 - **R-D4 (OWNER)** The loader validates columns, timezone, gaps and duplicates.
 - **R-D5 (OWNER, confirmed 2026-10-19)** Validation details:
-  - the CSV's source timezone is a required, explicit parameter (`UTC` for Dukascopy).
+  - the CSV's source timezone is a required, explicit parameter (`UTC` for the converted
+    HistData CSV).
     Timestamps without an offset are interpreted in it; timestamps with an offset are converted;
     mixing both fails;
   - a timestamp is the bar's **open** time; the bar closes at `open + 5 minutes`;
@@ -77,7 +111,7 @@ Framework: TTrades/ICT. (OWNER)
   grid moves with US daylight saving time). The anchor time and timezone are parameters.
 - **R-D7a (OWNER, SQ-2)** Verification step: the owner supplies OHLC values of several 4H
   candles from TradingView; a comparison tool reports, per candle, the matching resampled
-  candle and the OHLC differences. TradingView's XAUUSD feed is not Dukascopy, so prices may
+  candle and the OHLC differences. TradingView's XAUUSD feed is not HistData, so prices may
   differ slightly; the check is mainly about candle boundaries.
 - **R-D7b (OWNER, SQ-2, confirmed 2026-10-19)** The owner verified the grid manually in
   TradingView (XAUUSD OANDA 4H, chart timezone UTC+7). Observed candle open times: Friday
@@ -99,27 +133,34 @@ Framework: TTrades/ICT. (OWNER)
 ## 3. Time and knowability (anti look-ahead)
 
 - **R-T1 (OWNER)** Signals use only candles that have closed. No look-ahead.
-- **R-T2 (PROPOSED)** Every detected object carries two times: `anchor_time` (the candle the
-  pattern refers to, as drawn on a chart) and `confirmed_at` (the close time at which it became
-  knowable). Logic at 5M candle `t` may use an object only if `confirmed_at ≤ close(t)`.
-- **R-T3 (PROPOSED)** A 1H or 4H candle is visible to 5M logic only after it has closed, that
-  is at the close of the last 5M candle inside it.
+- **R-T2 (OWNER, adopted in SQ-11)** Every detected object carries two times: `anchor_time`
+  (the candle the pattern refers to, as drawn on a chart) and `confirmed_at` (the close time at
+  which it became knowable). Logic at 5M candle `t` may use an object only if
+  `confirmed_at <= close(t)`.
+- **R-T3 (OWNER, adopted in SQ-7)** A 1H or 4H candle is visible to 5M logic only after it has
+  closed, that is at the close of the last 5M candle inside it.
 
 ## 4. Definitions
 
-- **R-C1 (PROPOSED)** Bullish candle: `close > open`. Bearish candle: `close < open`.
-- **R-C2 (OPEN, SQ-12)** Doji: a candle that breaks a bearish/bullish run. Needs a definition
-  (exactly `close == open`, or body at most a fraction of the range).
+All price comparisons use `eps` = `price_epsilon` (R-E9).
+
+- **R-C1 (OWNER, SQ-12)** Bullish candle: `close - open > eps`. Bearish candle:
+  `open - close > eps`. Doji: `|close - open| <= eps`.
+- **R-C2 (OWNER, SQ-12)** A doji breaks a bearish (or bullish) run. Variant
+  `doji_rule = body_10pct` (PROVISIONAL): a candle whose body is at most 10% of its range is a
+  doji.
 - **R-S1 (OWNER) Minor swing** (short-term): a 3-candle pattern in which the middle candle has
   the highest high (swing high) or the lowest low (swing low). It is confirmed only after the
   right-hand candle has closed: `confirmed_at = close(right candle)`.
-- **R-S2 (OPEN, SQ-5)** Ties (an equal high or low on the left or right) need a rule. Proposal:
-  strict inequality on both sides, so equal highs are not a swing.
+- **R-S2 (OWNER, SQ-5)** Strict on both sides, with epsilon: a swing high needs
+  `high[i] > high[i-1] + eps` and `high[i] > high[i+1] + eps` (mirror for lows). Equal highs or
+  lows are not swings. Future variant, not implemented: equal highs/lows as liquidity.
 - **R-S3 (OWNER) Intermediate swing**: a minor swing high that is higher than the minor swing
   high immediately before it and the one immediately after it (mirror for lows). Used for
   liquidity levels.
-- **R-S4 (PROPOSED)** An intermediate swing is confirmed only when the next minor swing of the
-  same kind is confirmed: `confirmed_at = confirmed_at(next minor swing)`.
+- **R-S4 (PROVISIONAL)** An intermediate swing is confirmed when the next minor swing of the
+  same kind is confirmed: `confirmed_at = confirmed_at(next minor swing)`. Reason: whether it is
+  higher than the next one cannot be known earlier.
 
 ## 5. Setup steps (long)
 
@@ -127,64 +168,78 @@ Framework: TTrades/ICT. (OWNER)
 
 - **R-B1 (OWNER)** Bias is bullish if the last 4H structure break was upward: a 4H candle
   **closed** above the last 4H swing high. Long setups are searched only while bias is bullish.
-- **R-B2 (OPEN, SQ-6)** Open details: minor or intermediate 4H swing; the initial state before
-  the first break (proposal: neutral, no setups); whether the bias stays bullish until a 4H
-  close below the last 4H swing low (proposal: yes).
+- **R-B2 (OWNER, SQ-6)** Swings are **minor** 4H swings (variant later: intermediate). The bias
+  is **neutral** until the first break. It turns bullish on a 4H close above the last confirmed
+  minor swing high (`close > level + eps`) and stays bullish until a 4H close below the last
+  confirmed minor swing low (`close < level - eps`); mirror for bearish. The bias visible at a 5M
+  candle is the state after the last 4H candle that has closed (R-T3).
 
 ### Step 2 — Context (1H), variant on/off
 
 - **R-X1 (OWNER)** A 1H candle sweeps the previous 1H candle's low and then closes back above
   it. Variant switch `context_1h ∈ {on, off}`.
-- **R-X2 (OPEN, SQ-7)** Which 1H candle must satisfy R-X1 relative to the 5M sweep, and for how
-  long a context stays valid.
+- **R-X2 (OWNER, SQ-7, based on mentor examples)** The 1H candle that **contains the 5M
+  penetrating candle** of the sweep must satisfy R-X1 (`low < previous low - eps` and
+  `close > previous low + eps`). It is known when that 1H candle closes (R-T3); the order may
+  only be placed afterwards. The context expires if the order has not been placed within
+  `context_valid_h` further 1H candles (default 2, PROVISIONAL).
 
 ### Step 3 — Liquidity
 
 - **R-L1 (OWNER)** SSL = an intermediate swing low below price. BSL = an intermediate swing high
   or the external range high above price (target candidates).
-- **R-L2 (OPEN, SQ-8)** Timeframe of the swings, nearest versus most recent, unswept only, and
-  the definition of "external range high".
+- **R-L2 (OWNER, SQ-8, based on mentor examples)** SSL and BSL are **unswept 5M intermediate
+  swings**. The SSL of a sweep is the nearest unswept one below price. TP = the nearest unswept
+  BSL above entry; if it does not meet `min_rr`, the setup is rejected (no skipping to the next
+  BSL). "External range high" v1 = the nearest unswept **1H** intermediate swing high, selected
+  by the variant `tp_source ∈ {5m, 1h}` (default `5m`).
 
-### Step 4 — Sweep (5M), two variants compared
+### Step 4 — Sweep (5M)
 
 - **R-W1 (OWNER) TS**: a wick trades below SSL and a candle closes back above SSL within at most
   `k` candles (default `k = 1`).
 - **R-W2 (OWNER) TBS**: the candle that trades below SSL itself closes (body) back above SSL.
 - **R-W3 (OWNER)** Store `sweep_low` = the lowest low during the sweep.
-- **R-W4 (OPEN, SQ-9, SQ-10)** Whether `k` counts the penetrating candle, whether TS includes
-  TBS cases, and whether "below/above" is strict. Proposal: penetration means `low < SSL`,
-  close back means `close > SSL`; TBS = the penetrating candle closes above SSL; TS = the
-  penetrating candle closes at or below SSL and one of the next `k` candles closes above SSL.
-  The variants are then disjoint. `sweep_low` covers the penetrating candle through the
-  close-back candle.
+- **R-W4 (OWNER, SQ-9, SQ-10)** Disjoint detection, strict with epsilon. Penetration:
+  `low < SSL - eps`. Close-back: `close > SSL + eps`. TBS = the penetrating candle closes back.
+  TS = the penetrating candle closes at or below `SSL + eps` and one of the **next** `k`
+  candles closes back (`k` does not count the penetrating candle). Each sweep records
+  `sweep_type ∈ {TBS, TS}`.
+- **R-W5 (OWNER, SQ-9)** Compared variants: `sweep_variant ∈ {TBS_only, ANY}`, because the
+  mentor says a wick sweep stays valid and TBS is stronger. Reports split `ANY` by
+  `sweep_type`.
 
 ### Step 5 — Shift
 
 - **R-H1 (OWNER)** After the sweep, a candle closes above the last **minor** swing high.
-- **R-H2 (OPEN, SQ-11)** Which swing high is "last" (proposal: the last confirmed 5M minor swing
-  high before the sweep began), any time limit, and what happens if price closes below
-  `sweep_low` before the shift (proposal: the setup ends).
+- **R-H2 (OWNER, SQ-11, based on mentor examples; corrects the earlier proposal)** After the
+  sweep, at each closed 5M candle, the shift level is the last minor swing high that is already
+  confirmed (`confirmed_at <= close` of that candle); shift = `close > level + eps`. This covers
+  swing highs formed after the sweep (US30, 2026-09-29) and before the sweep low (XAUUSD,
+  2026-09-30). `shift_timeout` = 36 5M candles (PROVISIONAL). A close below `sweep_low` before
+  the shift ends the setup.
 
 ### Step 6 — CISD
 
 - **R-I1 (OWNER)** A candle closes above the **open** of the last run of consecutive bearish
   candles. A doji breaks the run. That open is `cisd_level`. A wick alone never confirms.
-- **R-I2 (OPEN, SQ-12)** Which candle's open (proposal: the first candle of the run), which run
-  (proposal: the last bearish run ending at or before the candle that set `sweep_low`), the doji
-  definition, and the required order of shift and CISD (before, after or the same candle).
+- **R-I2 (OWNER, SQ-12)** `cisd_level` = the open of the **first** candle of the bearish run
+  (TTrades definition). The run is the last one ending at or before the candle that formed
+  `sweep_low`. Shift and CISD may come in either order, or on the same candle; the order is
+  placed at the close of the candle on which **all** conditions hold.
 
 ### Step 7 — Order
 
 - **R-O1 (OWNER)** Buy limit at `cisd_level`.
 - **R-O2 (OWNER)** `SL = sweep_low − buffer`. `buffer` is a parameter, default 0; variants
   `0.1–0.25 × ATR`.
-- **R-O3 (OWNER)** `TP` = the nearest BSL above entry.
-- **R-O4 (OWNER)** Reject the setup if `R:R < min_rr` (parameter), with
-  `R:R = (TP − entry) / (entry − SL)`.
-- **R-O5 (PROPOSED)** The order is placed at the close of the candle that completes all steps
+- **R-O3 (OWNER)** `TP` = the nearest unswept BSL above entry (R-L2).
+- **R-O4 (OWNER, SQ-14)** Reject the setup if the R:R **after costs** is below `min_rr`.
+  Proposal for the formula (PROVISIONAL): `(TP − entry − cost) / (entry − SL + cost)`, with
+  `cost = spread + commission` in price units.
+- **R-O5 (PROVISIONAL)** The order is placed at the close of the candle that completes all steps
   and can fill from the next candle on.
-- **R-O6 (OPEN, SQ-14)** BSL timeframe and state, R:R before or after costs, ATR timeframe and
-  period, default `min_rr`.
+- **R-O6 (OWNER, SQ-14)** ATR = ATR(14) on 5M candles, for the buffer variants.
 
 ### Step 8 — Cancellation before fill
 
@@ -199,22 +254,22 @@ Checked per candle in this order (OWNER):
 | e | Timeout: the order has been pending more than `N` candles (parameter) |
 
 - **R-K1 (OWNER)** Variant switch `cancel_a ∈ {on, off}`.
-- **R-K2 (OPEN, SQ-15, SQ-16, SQ-17)** Interaction of intrabar events with close-based
-  conditions. Conditions a and e can act within a candle; b, c and d are known only at the
-  candle's close. Proposal: within a candle, a fill (`low ≤ limit`) takes effect before b/c/d of
-  that same candle; if the same candle touches both the limit and TP, assume TP came first (with
-  `cancel_a = on` the order is cancelled; with `off` it fills, and TP cannot be taken in that
-  candle). A bearish CISD is the mirror of R-I1 and counts only if confirmed after the order was
-  placed. `N` counts 5M candles; default to be set by the owner.
+- **R-K2 (OWNER, SQ-15, SQ-16)** Conditions a and e can act within a candle; b, c and d are
+  known only at the candle's close. Within a candle, a fill (`low ≤ limit`) takes effect before
+  b/c/d of that same candle. If the same candle touches both the limit and TP, TP is assumed
+  first: with `cancel_a = on` the order is cancelled; with `off` it fills, and TP cannot be
+  taken in that candle. A bearish CISD is the mirror of R-I1 and counts only if confirmed after
+  the order was placed.
+- **R-K3 (OWNER, SQ-17)** `timeout_n` = 48 5M candles by default (PROVISIONAL value), part of the
+  walk-forward grid.
 
 ### Step 9 — Management
 
 - **R-M1 (OWNER)** Move SL to entry (break-even) after the first structure break in the
   direction of the position. Variant: after +1R.
 - **R-M2 (OWNER)** Exit at TP or SL.
-- **R-M3 (OPEN, SQ-18)** Which structure break counts (proposal: a 5M close above the last
-  confirmed minor swing high, confirmed after the fill); the moved SL is effective from the next
-  candle.
+- **R-M3 (OWNER, SQ-18)** The structure break is a 5M close above the last confirmed minor swing
+  high, confirmed after the fill; the moved SL is effective from the next candle.
 
 ### Step 10 — Sessions
 
@@ -236,53 +291,61 @@ Checked per candle in this order (OWNER):
   slippage in ticks (like `fill_through_ticks`) is an agent choice the owner may change.
 - **R-E4 (OWNER)** Cost per trade = spread + commission, parameters per instrument.
 - **R-E5 (OWNER)** One active position per instrument.
-- **R-E6 (PROPOSED, SQ-13)** The fill price is the limit price, even if the candle opens below it
+- **R-E6 (OWNER, SQ-13)** The fill price is the limit price, even if the candle opens below it
   (no price improvement). Costs are deducted from the result; they do not move the fill trigger.
-- **R-E7 (PROPOSED, SQ-20)** If a candle opens beyond SL (gap, for example after a weekend), the
+- **R-E7 (OWNER, SQ-20)** If a candle opens beyond SL (gap, for example after a weekend), the
   exit is at that open (worse than SL). If it opens beyond TP, the exit is at TP (no
   improvement). Swap/financing is not modeled in this phase and is reported as a limitation.
 - **R-E9 (OWNER)** Prices are float64. Every price comparison in trading logic (fill, SL, TP,
   sweep, close-back, structure breaks) uses an epsilon tolerance, never exact equality.
   Epsilon = `1e-6` in price units (SQ-25); it only absorbs float noise and must stay below half
   a tick.
-- **R-E10 (OWNER, SQ-25)** `tick_size` is a parameter per instrument. Its XAUUSD value for the
-  Dukascopy source is SQ-27.
-- **R-E8 (PROPOSED, SQ-19)** While a setup has a pending order or an open position, new setups
+- **R-E10 (OWNER, SQ-25, SQ-27)** `tick_size` is a parameter per instrument. XAUUSD (HistData):
+  **0.001**, derived from the data: all 3,963,744 OHLC values of 2024-01 to 2026-10-16 are
+  multiples of 0.001 and the smallest difference between distinct prices is 0.001. Most prices
+  end in 5 or 8 in the third decimal, so the effective quote step is often 0.01; a
+  `fill_through_ticks = 1` variant therefore only requires 0.001 of trade-through.
+- **R-E8 (OWNER, SQ-19)** While a setup has a pending order or an open position, new setups
   on the same instrument are not taken; they are logged as `skipped_busy`.
 
 ## 7. Parameters and variants
 
 | Parameter | Meaning | Default | Variants | Status |
 |---|---|---|---|---|
-| `sweep_variant` | Sweep rule | — | `TS`, `TBS` | OWNER |
-| `k` | TS close-back window (candles) | 1 | — | OWNER |
+| `sweep_variant` | Allowed sweep types | — | `TBS_only`, `ANY` | OWNER |
+| `k` | TS close-back window (candles after the penetrating one) | 1 | — | OWNER |
 | `context_1h` | 1H context filter | — | on, off | OWNER |
+| `context_valid_h` | 1H candles after the context candle to place the order | 2 | grid | PROVISIONAL |
+| `tp_source` | Swing timeframe of the TP | `5m` | `1h` | OWNER |
+| `shift_timeout` | 5M candles after the sweep to find the shift | 36 | grid | PROVISIONAL |
+| `doji_rule` | Doji definition | `abs_body <= eps` | `body_10pct` | OWNER / PROVISIONAL |
 | `cancel_a` | Cancel on TP touch before fill | — | on, off | OWNER |
-| `buffer` | SL buffer below `sweep_low` | 0 | 0.1–0.25 × ATR | OWNER |
-| `atr_period`, ATR timeframe | For the buffer | unknown | — | OPEN (SQ-14) |
-| `min_rr` | Minimum R:R | unknown | — | OPEN (SQ-21) |
-| `timeout_n` | Pending-order timeout (5M candles) | unknown | — | OPEN (SQ-17) |
+| `buffer` | SL buffer below `sweep_low` | 0 | 0.1–0.25 × ATR(14, 5M) | OWNER |
+| `min_rr` | Minimum R:R after costs | 1.5 (placeholder) | grid | OWNER (SQ-21) |
+| `timeout_n` | Pending-order timeout (5M candles) | 48 | grid | PROVISIONAL |
 | `breakeven` | BE trigger | structure | +1R | OWNER |
-| `spread`, `commission` | Cost per trade, per instrument | unknown | — | OPEN (SQ-21) |
+| `spread` | Cost per trade, XAUUSD (price units) | 0.30 (placeholder) | 0.20, 0.50 (sensitivity, mandatory) | OWNER (SQ-21) |
+| `commission` | Cost per trade, XAUUSD | 0 (placeholder) | — | OWNER (SQ-21) |
 | `fill_through_ticks` | Ticks price must trade beyond an entry or TP limit | 0 (touch) | 1 | OWNER |
 | `sl_slippage_ticks` | Adverse slippage on SL stop fills | 0 | later | OWNER (unit: agent) |
-| `tick_size` | Price increment, per instrument | unknown for XAUUSD | — | OPEN (SQ-27) |
+| `tick_size` | Price increment, per instrument | 0.001 (XAUUSD, HistData) | — | OWNER (SQ-27) |
 | `price_epsilon` | Float comparison tolerance (price units) | 1e-6 | — | OWNER |
 
 The mandatory comparisons (section 8) span `sweep_variant × context_1h × cancel_a` = 8
-configurations. Every configuration that is run counts as a trial (section 9).
+configurations, each with the spread sensitivity {0.20, 0.30, 0.50}. Every configuration that
+is run counts as a trial (section 9).
 
 ## 8. Output
 
 - **R-P1 (OWNER) Trade log** per setup: setup time, variant, entry, SL, TP, result in R, and the
   cancellation reason if cancelled.
-- **R-P2 (PROPOSED)** Additional log fields: setup id, direction, SSL/BSL levels, `sweep_low`,
+- **R-P2 (PROVISIONAL)** Additional log fields: setup id, direction, SSL/BSL levels, `sweep_low`,
   `cisd_level`, the times of sweep, shift, CISD, order, fill, BE move and exit (UTC and WIB),
   planned R:R, gross R, cost in R, net R, exit type (`TP`, `SL`, `BE`). Trade logs are written
   under the ignored `artifacts/` directory and never overwrite an existing file.
 - **R-P3 (OWNER) Metrics, all after costs:** number of trades, win rate, average R, expectancy
   (R), profit factor, maximum drawdown (R), break-even win rate `= 1 / (1 + R:R)`.
-- **R-P4 (PROPOSED) Metric conventions:**
+- **R-P4 (PROVISIONAL) Metric conventions:**
   - 1R = the initial risk `entry − SL` at placement (unchanged by a BE move);
   - `cost_R = (spread + commission) / (entry − SL)`, both in price units;
     `net_R = gross_R − cost_R`;
@@ -292,8 +355,9 @@ configurations. Every configuration that is run counts as a trial (section 9).
   - profit factor = sum of positive `net_R` / |sum of negative `net_R`|;
   - maximum drawdown = the largest peak-to-trough fall of cumulative `net_R` in exit order;
   - break-even win rate uses the realized payoff `R:R = avg win R / |avg loss R|`.
-- **R-P5 (OWNER) Mandatory comparisons:** TS vs TBS; 1H context on vs off; cancel rule (a) on
-  vs off.
+- **R-P5 (OWNER) Mandatory comparisons:** `TBS_only` vs `ANY` (with `ANY` split by
+  `sweep_type`); 1H context on vs off; cancel rule (a) on vs off; spread sensitivity
+  {0.20, 0.30, 0.50} (SQ-21).
 - **R-P6 (OWNER)** A short Markdown report under `reports/`.
 
 ## 9. Validation
@@ -303,7 +367,7 @@ configurations. Every configuration that is run counts as a trial (section 9).
 - **R-V2 (OWNER)** Record the number of variants tried (multiple-testing risk).
 - **R-V3 (OWNER, SQ-4)** Holdout = the **last 25%** of the data, untouched during development
   and tuning. Walk-forward on the remaining data: **6-month train, 2-month test, rolling**.
-- **R-V3a (PROPOSED)** The holdout boundary is computed once from the full dataset and frozen
+- **R-V3a (PROVISIONAL)** The holdout boundary is computed once from the full dataset and frozen
   in configuration before the first run. The code refuses to evaluate the holdout without an
   explicit flag, and each holdout evaluation is recorded in the experiment log
   (`artifacts/experiments/log.jsonl`). The walk-forward parameter grid and the selection
@@ -320,70 +384,61 @@ configurations. Every configuration that is run counts as a trial (section 9).
 
 - **R-Q1 (OWNER)** Unit tests for every detector (swing, sweep TS/TBS, shift, CISD) on small
   synthetic candle data.
-- **R-Q2 (PROPOSED)** Future-mutation tests (changing candles after `confirmed_at` never changes
+- **R-Q2 (PROVISIONAL)** Future-mutation tests (changing candles after `confirmed_at` never changes
   an earlier event) and prefix-equivalence tests for every detector, as the project requires
   for temporal code.
-- **R-Q3 (OWNER)** Regression fixture from a real US30 trade by the mentor on 2026-09-29: sweep
-  around 15:00–15:30 WIB (08:00–08:30 UTC), entry at the CISD, target reached around 18:00 WIB
-  (11:00 UTC). Built once the data from the chosen source is available (SQ-23).
+- **R-Q3 (OWNER, deferred)** Regression fixture from a real US30 trade by the mentor on
+  2026-09-29: sweep around 15:00–15:30 WIB (08:00–08:30 UTC), entry at the CISD, target reached
+  around 18:00 WIB (11:00 UTC). Deferred until US30 data exists (SQ-23).
+- **R-Q4 (OWNER)** Validate the detectors on real data: check that they find patterns similar to
+  the mentor's examples (`docs/mentor-notes.md`).
 
 ## 11. Open questions for the owner
 
-Answered for the **loader** (2026-10-19):
+Answered (all 2026-10-19):
 
-- **SQ-1** Answered: Dukascopy XAUUSD 5M, bid, UTC (R-D1a). The US30 source is still open.
-- **SQ-2** Answered and **confirmed**: TradingView forex/metals grid, anchor 17:00
-  America/New_York, as a parameter. Verified manually by the owner on three candle open times
-  across both DST regimes; those observations are automated tests (R-D7, R-D7b, R-D7c).
-- **SQ-3** Answered: incomplete candles are flagged and never produce signals (R-D8).
-- **SQ-4** Answered: holdout = last 25%; walk-forward 6-month train, 2-month test, rolling (R-V3).
+- **SQ-1** HistData.com M1 bid replaces Dukascopy (R-D1a). The US30 source is still open.
+- **SQ-2** Confirmed: TradingView forex/metals grid, 17:00 America/New_York (R-D7 to R-D7c);
+  also confirmed on the real HistData candles.
+- **SQ-3** Incomplete candles are flagged and never produce signals (R-D8).
+- **SQ-4** Holdout = last 25% by time; walk-forward 6-month train, 2-month test (R-V3).
+- **SQ-5** to **SQ-21**: see R-S2, R-B2, R-X2, R-L2, R-W4, R-W5, R-H2, R-I2, R-E6, R-O4,
+  R-O6, R-K2, R-K3, R-M3, R-E8, R-E7 and section 7 (placeholders for `min_rr`, `spread`,
+  `commission` with mandatory spread sensitivity).
+- **SQ-22** Partly: reports in R plus a random-entry baseline with identical exit rules (R-V5).
+  Still open: the final form of the rule 17 gate for this setup.
+- **SQ-23** Deferred. The mentor's US30 levels (FOREX.com): sweep low about 51,385, entry
+  51,420.2, SL 51,385.3 moved to 51,388.3, TP 51,524.7.
+- **SQ-24** to **SQ-27**: see R-D5a, R-E2a, R-E9, R-E10, R-E11.
 
-Raised while building the loader:
+Open:
 
-- **SQ-24** Answered: flat zero-volume bars in closed windows are dropped and counted; moving
-  bars there fail the load (R-D5a).
-- **SQ-25** Answered: epsilon `1e-6`; `fill_through_ticks` (default 0, variant 1) separate from
-  it; tick size per instrument (R-E2a, R-E9, R-E10). Correction: v0.2 called 0.001 the XAUUSD
-  price step; that was not verified.
-- **SQ-26** Answered: `fill_through_ticks` also applies to the TP exit; the SL is a stop order
-  that fills on touch, with `sl_slippage_ticks` (default 0) for later (R-E2a, R-E11).
-- **SQ-27** XAUUSD `tick_size`: to be derived from the Dukascopy CSV (decimal places and the
-  smallest price increment that occurs). Blocked: the download failed because the internet
-  provider's DNS blocks `datafeed.dukascopy.com` (2026-10-19).
+- **SQ-22** The final edge-gate form (owner decision before any edge claim).
+- **SQ-28** US30 data source (when US30 starts).
 
-Needed before the **detectors**:
+## 12. Decisions for review (PROVISIONAL)
 
-- **SQ-5** Swing ties (equal highs/lows): proposal strict inequality.
-- **SQ-6** 4H bias: minor or intermediate swing; initial state; bearish flip rule.
-- **SQ-7** 1H context: which 1H candle relative to the 5M sweep, and how long it stays valid.
-- **SQ-8** Liquidity: swing timeframe (5M, 1H, 4H), nearest or most recent, unswept only, and the
-  definition of "external range high".
-- **SQ-9** TS/TBS: does `k` include the penetrating candle; are the variants disjoint?
-- **SQ-10** Strict or non-strict comparisons for penetration and close-back.
-- **SQ-11** Shift: which minor swing high; time limit; behavior after a close below `sweep_low`.
-- **SQ-12** CISD: which candle's open, which bearish run, doji definition, order of shift and
-  CISD.
+Technical decisions taken by the implementing agent under the owner's working rule of
+2026-10-19. Each has its reason at the referenced rule; the owner may overturn any of them.
 
-Needed before the **state machine and engine**:
-
-- **SQ-13** Fill price at the limit (no improvement) and costs as a deduction only: confirm.
-- **SQ-14** BSL timeframe/state, R:R before or after costs, ATR timeframe and period.
-- **SQ-15** Same-candle ordering of fill, TP touch and close-based cancellations (proposal in
-  R-K2).
-- **SQ-16** Bearish CISD for cancellation (c): mirror of R-I1, confirmed after placement?
-- **SQ-17** Default timeout `N`.
-- **SQ-18** Which structure break moves SL to break-even.
-- **SQ-19** New setups while busy: ignore and log (proposal), or replace a pending order?
-- **SQ-20** Gap exits beyond SL at the open (proposal); swap ignored in this phase?
-- **SQ-21** Defaults for `min_rr`, `spread` and `commission` for XAUUSD (in price units).
-
-Needed before the **report** and any edge claim:
-
-- **SQ-22** Partly answered: reports in R plus a random-entry baseline with identical exit
-  rules (R-V5). Still open: the final form of the rule 17 gate for this setup (for example the
-  percentile against that baseline plus the Deflated Sharpe Ratio on per-trade net R).
-- **SQ-23** For the US30 fixture: the mentor's exact sweep, entry, SL and TP levels, and data from
-  the same source.
+| Ref | Decision | Why |
+|---|---|---|
+| R-D1b | HistData clock = London wall time − 5 h (not fixed UTC-5) | Daily break, Sunday open and payroll spikes all follow EU summer time; fixed UTC-5 puts 25,782 moving bars inside the daily break |
+| R-D1c | M1→5M aggregation in a separate converter; partial 5M bars kept | One input format for the loader; minutes without quotes are not data loss |
+| R-D1d | Conflicting re-sent minutes dropped with their whole 5M slot | Which copy is right cannot be known; no bar is built from doubtful data |
+| R-D1e | EU summer-time Sunday: one-hour hole, week-opening candle incomplete | Keeps the 18:00 New York open consistent with every other Sunday |
+| R-S4 | Intermediate swing confirmed with the next minor swing of the same kind | Earliest moment the comparison can be known |
+| R-X2 | `context_valid_h` = 2 | Owner default, value provisional |
+| R-H2 | `shift_timeout` = 36 | Owner default, value provisional |
+| R-K3 | `timeout_n` = 48 | Owner default, value provisional |
+| R-O4 | R:R after costs = `(TP − entry − cost) / (entry − SL + cost)` | Costs reduce the reward and enlarge the risk of a filled trade |
+| R-O5 | Order placed at the close of the completing candle, active from the next | Closed-candle rule (R-E1) |
+| R-C2 | `doji_rule = body_10pct` variant | Owner variant, threshold provisional |
+| R-E11 | SL slippage measured in ticks | Same unit as `fill_through_ticks` |
+| R-P2, R-P4 | Trade-log fields and metric conventions (1R = initial risk, BE exits as own category) | Needed to make every number in the report reproducible |
+| R-V3a | Frozen holdout boundary, flag-guarded holdout runs, predeclared grid and selection rule | Prevents tuning on the holdout |
+| R-Q2 | Future-mutation and prefix-equivalence tests for every detector | Project rule for temporal code |
+| Data | US holiday early closes and Good Friday are not in the metals calendar | They appear as unexpected gaps; affected 1H/4H candles are incomplete and give no signal; the calendar is unchanged |
 
 ## Appendix A — Owner's original wording (Indonesian, verbatim)
 

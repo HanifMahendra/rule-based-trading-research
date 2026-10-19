@@ -25,3 +25,11 @@ class InstrumentSpec:
         # An epsilon of half a tick or more would let two different prices compare equal.
         if not 0 < self.price_epsilon < self.tick_size / 2:
             raise ValueError("price_epsilon must be positive and below half a tick")
+
+
+XAUUSD_HISTDATA = InstrumentSpec(symbol="XAUUSD", tick_size=0.001)
+"""XAUUSD from HistData.com M1 bid (SQ-27, 2026-10-19). Evidence from all 3,963,744 OHLC values
+(990,936 raw M1 rows, 2024-01 to 2026-10-16): every price is a multiple of 0.001 (three
+decimals) and the smallest difference between distinct prices is 0.001. Most prices end in 5 or
+8 in the third decimal, so the effective quote step is often 0.01; ``fill_through_ticks=1`` is
+therefore only 0.001."""

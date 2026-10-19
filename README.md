@@ -123,16 +123,18 @@ full-universe comparison. Full reports stay local and refuse overwrite.
 
 The rule-based backtester follows `docs/setup-spec.md`. Stage 2 (data) is implemented: a
 fail-closed 5M CSV loader (UTC storage, WIB display, gap report against the market calendar)
-and 1H/4H candles on the TradingView forex/metals grid (17:00 New York anchor). Put the
-Dukascopy CSV under the ignored `data/` directory, then:
+and 1H/4H candles on the TradingView forex/metals grid (17:00 New York anchor). XAUUSD comes
+from HistData.com M1 archives kept under the ignored `data/raw/histdata/`; the converter
+validates them, converts the source clock to UTC and writes a 5M CSV with a provenance manifest:
 
 ```powershell
+.venv/Scripts/sia mentor-histdata (Get-ChildItem data/raw/histdata/*.zip) --output data/xauusd_5m.csv
 .venv/Scripts/sia mentor-load data/xauusd_5m.csv --source-timezone UTC
 .venv/Scripts/sia mentor-verify-htf data/xauusd_5m.csv data/tradingview_4h.csv `
     --source-timezone UTC --reference-timezone Asia/Jakarta --tolerance 0.5
 ```
 
-Dukascopy exports such as `08.01.2024 00:00:00.000` need
+Other CSV sources with timestamps such as `08.01.2024 00:00:00.000` need
 `--timestamp-format "%d.%m.%Y %H:%M:%S.%f"`. Flat zero-volume bars inside calendar-closed
 windows are dropped and counted; a bar that moves while the calendar says closed fails the load,
 because it means the calendar assumptions do not match the source. The reference CSV holds

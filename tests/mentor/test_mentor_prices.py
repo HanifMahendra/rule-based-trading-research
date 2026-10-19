@@ -102,3 +102,10 @@ def test_stop_fill_price_applies_adverse_slippage_in_ticks() -> None:
         stop_fill_price(stop=1990.0, side="sell", spec=SPEC, slippage_ticks=-1)
     with pytest.raises(ValueError, match="side"):
         stop_fill_price(stop=1990.0, side="hold", spec=SPEC)  # type: ignore[arg-type]
+
+
+def test_xauusd_histdata_tick_size() -> None:
+    from trading_agent.mentor.instruments import XAUUSD_HISTDATA
+
+    assert XAUUSD_HISTDATA.tick_size == 0.001
+    assert XAUUSD_HISTDATA.price_epsilon < XAUUSD_HISTDATA.tick_size / 2

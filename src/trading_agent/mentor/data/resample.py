@@ -81,6 +81,8 @@ def bucket_starts(
 def resample(bars: Bars5m, timeframe: Timeframe, *, grid: SessionGrid | None = None) -> HtfBars:
     if timeframe not in (Timeframe.H1, Timeframe.H4):
         raise ValueError("Only 1h or 4h candles are resampled from 5M bars")
+    if bars.bar != BAR:
+        raise ValueError("Higher-timeframe candles are resampled from 5M bars only")
     grid = grid or SessionGrid()
     period = pd.Timedelta(timeframe.duration)
     frame = bars.frame

@@ -91,6 +91,12 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--reference-timestamp-format")
     verify.add_argument("--tolerance", type=float, required=True, help="Max abs price diff")
     verify.add_argument("--timeframe", choices=("1h", "4h"), default="4h")
+    histdata = subparsers.add_parser(
+        "mentor-histdata", help="Convert HistData.com M1 files to a validated UTC 5M CSV"
+    )
+    histdata.add_argument("sources", type=Path, nargs="+", help="HistData .zip or .csv files")
+    histdata.add_argument("--output", type=Path, required=True, help="New 5M CSV path")
+    histdata.add_argument("--calendar", choices=CALENDAR_CHOICES, default="metals")
     return parser
 
 
@@ -181,6 +187,25 @@ def main() -> None:
             _log_ingested(logger, result, snapshot)
     elif args.command in ("mentor-load", "mentor-verify-htf"):
         _run_mentor_data_command(args)
+    elif args.command == "mentor-histdata":
+        from trading_agent.mentor.data.histdata import convert_histdata
+
+        conversion = convert_histdata(args.sources, args.output, calendar_by_name(args.calendar))
+        summary = {
+            "output": str(conversion.output),
+            "m1_rows_read": conversion.m1_report.rows_read,
+            "m1_rows_loaded": conversion.m1_report.rows_loaded,
+            "m1_closed_session_flat_bars_dropped": (
+                conversion.m1_report.closed_session_flat_bars_dropped
+            ),
+            "m1_unexpected_gaps": len(conversion.m1_report.unexpected_gaps),
+            "m1_conflicting_minutes_dropped": len(conversion.conflicting_minutes),
+            "m1_rows_reordered": conversion.reordered_rows,
+            "excluded_5m_slots": len(conversion.excluded_5m_slots),
+            "bars_5m": conversion.bars_5m,
+            "partial_5m_bars": conversion.partial_5m_bars,
+        }
+        print(json.dumps(summary, indent=2))
     elif args.command == "ingest-csv":
         now = datetime.now(UTC)
         snapshot = create_snapshot(settings.data_dir, "local_csv", now)

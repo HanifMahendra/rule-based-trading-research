@@ -1,7 +1,9 @@
-"""Fail-closed loader for one instrument's 5M OHLCV CSV (spec R-D1 to R-D6).
+"""Fail-closed loader for one instrument's OHLCV bars (spec R-D1 to R-D6).
 
-Timestamps are bar open times. They are stored in UTC; WIB is a display concern only.
-Gaps are reported and classified against the market calendar, never filled.
+The research input is a 5M CSV; the same validation also checks 1M source bars before they
+are aggregated (``histdata.py``). Timestamps are bar open times, stored in UTC; WIB is a
+display concern only. Gaps are reported and classified against the market calendar, never
+filled.
 """
 
 from __future__ import annotations
@@ -17,7 +19,11 @@ import pandas as pd
 from trading_agent.market_data.calendars import MarketCalendar
 from trading_agent.mentor.data.sessions import open_mask
 
-BAR = pd.Timedelta(minutes=5)
+BAR_FREQ = "5min"
+BAR = pd.Timedelta(BAR_FREQ)
+_MINUTE = pd.Timedelta(minutes=1)
+_HOUR = pd.Timedelta(hours=1)
+_ZERO = pd.Timedelta(0)
 REQUIRED_COLUMNS = ("timestamp", "open", "high", "low", "close", "volume")
 PRICE_COLUMNS = ("open", "high", "low", "close")
 _OFFSET = re.compile(r"(?:Z|[+-]\d{2}:?\d{2})$")
@@ -30,7 +36,7 @@ class DataLoadError(ValueError):
 
 @dataclass(frozen=True)
 class Gap:
-    """Missing 5M bars between two loaded bars, as ``[start, end)`` bar open times in UTC."""
+    """Missing bars between two loaded bars, as ``[start, end)`` bar open times in UTC."""
 
     start: pd.Timestamp
     end: pd.Timestamp
@@ -66,15 +72,20 @@ class LoadReport:
 
 
 @dataclass(frozen=True)
-class Bars5m:
-    """Validated 5M bars: ``timestamp`` (UTC open time), open, high, low, close, volume.
+class ValidatedBars:
+    """Validated bars: ``timestamp`` (UTC open time), open, high, low, close, volume.
 
     ``calendar`` is the calendar the bars were validated against; resampling reuses it.
+    ``bar`` is the bar length (5 minutes for the research input).
     """
 
     frame: pd.DataFrame
     report: LoadReport
     calendar: MarketCalendar
+    bar: pd.Timedelta = BAR
+
+
+Bars5m = ValidatedBars
 
 
 def load_5m_csv(
@@ -102,6 +113,27 @@ def validate_5m_frame(
     timestamp_format: str | None = None,
     source: str = "<frame>",
 ) -> Bars5m:
+    return validate_bars(
+        raw,
+        bar=BAR,
+        source_timezone=source_timezone,
+        calendar=calendar,
+        timestamp_format=timestamp_format,
+        source=source,
+    )
+
+
+def validate_bars(
+    raw: pd.DataFrame,
+    *,
+    bar: pd.Timedelta,
+    source_timezone: str,
+    calendar: MarketCalendar,
+    timestamp_format: str | None = None,
+    source: str = "<frame>",
+) -> ValidatedBars:
+    if bar <= _ZERO or _HOUR % bar != _ZERO:
+        raise ValueError("The bar length must divide one hour")
     try:
         ZoneInfo(source_timezone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
@@ -126,13 +158,15 @@ def validate_5m_frame(
         frame[column] = parse_numeric(work[column], column)
     _check_values(frame)
 
-    off_grid = frame["timestamp"] != frame["timestamp"].dt.floor(BAR)
+    off_grid = frame["timestamp"] != frame["timestamp"].dt.floor(bar)
     if off_grid.any():
+        minutes = int(bar / _MINUTE)
         raise DataLoadError(
-            f"Timestamps off the 5-minute grid: {_listing(frame.loc[off_grid, 'timestamp'])}"
+            f"Timestamps off the {minutes}-minute grid: "
+            f"{_listing(frame.loc[off_grid, 'timestamp'])}"
         )
     frame, duplicates = _remove_exact_duplicates(frame)
-    backwards = (frame["timestamp"].diff() <= pd.Timedelta(0)).to_numpy()
+    backwards = (frame["timestamp"].diff() <= _ZERO).to_numpy()
     if backwards.any():
         position = int(np.flatnonzero(backwards)[0])
         raise DataLoadError(
@@ -169,9 +203,9 @@ def validate_5m_frame(
         exact_duplicates_removed=duplicates,
         closed_session_flat_bars_dropped=int(closed.sum()),
         flat_zero_volume_bars=int(flat.sum()),
-        gaps=_gaps(frame["timestamp"], calendar),
+        gaps=_gaps(frame["timestamp"], calendar, bar),
     )
-    return Bars5m(frame=frame, report=report, calendar=calendar)
+    return ValidatedBars(frame=frame, report=report, calendar=calendar, bar=bar)
 
 
 def parse_timestamps(
@@ -273,13 +307,13 @@ def _remove_exact_duplicates(
     return frame.loc[~extra].reset_index(drop=True), removed
 
 
-def _gaps(timestamps: pd.Series, calendar: MarketCalendar) -> tuple[Gap, ...]:
+def _gaps(timestamps: pd.Series, calendar: MarketCalendar, bar: pd.Timedelta) -> tuple[Gap, ...]:
     steps = timestamps.diff()
     found: list[Gap] = []
-    for position in np.flatnonzero((steps > BAR).to_numpy()):
+    for position in np.flatnonzero((steps > bar).to_numpy()):
         end = pd.Timestamp(timestamps.iloc[position])
-        start = pd.Timestamp(timestamps.iloc[position - 1]) + BAR
-        slots = pd.date_range(start, end, freq=BAR, inclusive="left")
+        start = pd.Timestamp(timestamps.iloc[position - 1]) + bar
+        slots = pd.date_range(start, end, freq=bar, inclusive="left")
         found.append(
             Gap(
                 start=start,

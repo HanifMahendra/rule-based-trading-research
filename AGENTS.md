@@ -13,14 +13,24 @@ live only there.
   model is deferred until a numeric baseline exists.
 - **Current phase: rule-based, event-driven backtester, no ML.** Stages, each shown to the owner
   before the next: spec → loader → detectors + tests → state machine → backtest engine → report.
-- Instruments: XAUUSD first, then US30. Data: Dukascopy 5M bid CSV in UTC (one source, used
-  consistently); 1H/4H are resampled from it. Volume is tick volume, never a required feature.
+- Instruments: XAUUSD first, then US30. Data: HistData.com M1 bid, converted to a UTC 5M CSV
+  (`sia mentor-histdata`; clock = London time minus 5 h, spec R-D1b); 1H/4H are resampled
+  from it. Volume is not available (always 0) and never a required feature.
 - Honest statistics only: in R after costs, in-sample/holdout split, walk-forward, every variant
   counted, a random-entry baseline with identical exits. Nothing is called edge unless it passes
   `RULES.md` rule 17.
 - Paper only; manual owner approval before any live trade is unchanged.
-- Rules in `docs/setup-spec.md` marked PROPOSED or OPEN are not implemented until the owner
-  answers the linked `SQ-n` question; never guess silently.
+- Working mode (owner, 2026-10-19): decide **technical** questions (detector definitions,
+  event order, parameter defaults, code design) yourself from the spec, `docs/mentor-notes.md`,
+  the screenshots in `docs/mentor-examples/`, the data and research. Write the reason into the
+  spec, mark it PROVISIONAL and list it in the spec's "Decisions for review". Validate decisions
+  on data (do the detectors find patterns like the mentor's examples?).
+- Ask the owner **only** for: (a) what only the mentor Yakitori can answer (phrase the question
+  simply); (b) irreversible actions (pushes beyond what the owner allowed, rewriting remote
+  history, deleting tracked files); (c) cost or broker numbers that affect conclusions.
+- Stop and report at the end of each major stage (detectors, state machine, engine, report)
+  with a short summary and the list of new PROVISIONAL decisions.
+- No Claude/Claude Code attribution anywhere: commit messages, PR texts or tracked documents.
 - Sections of older documents marked "Superseded by docs/decisions/001" are history. Do not
   delete them, or mentions of "Astra" (the owner's earlier ChatGPT model), without the owner's
   confirmation.
@@ -96,8 +106,9 @@ src/trading_agent/
   ml/            research-only examples, purged folds, LR/RF/XGBoost, diagnostics
   governance.py  dataset tiers and the fail-closed data-use guard
   db/            dormant PostgreSQL schema (Alembic migrations)
-  mentor/        rule-based mentor-setup backtester (docs/setup-spec.md); so far data/:
-                 5M CSV loader, session mask, 1H/4H resampling, TradingView OHLC comparison
+  mentor/        rule-based mentor-setup backtester (docs/setup-spec.md): data/ (HistData
+                 M1 converter, 5M loader, session mask, 1H/4H resampling), instruments and
+                 price/fill rules
 ```
 
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,
