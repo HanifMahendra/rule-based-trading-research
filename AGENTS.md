@@ -2,6 +2,28 @@
 
 This file is the model-agnostic source of project rules for every AI coding agent. Model-specific
 files (for example `CLAUDE.md`) import it and may only add tool-specific notes; they never relax it.
+`CLAUDE.md` is local only: it is git-ignored and never published, so nothing an agent needs may
+live only there.
+
+## Current direction (2026-10-19)
+
+- The core of the system is the owner's **trading mentor's setup, codified as rules**
+  (TTrades/ICT): 4H bias, 1H context, 5M sweep (TS/TBS), shift, CISD, limit entry at the CISD
+  level. ML comes later only as a filter (meta-labeling) and concept detector; a chart-image
+  model is deferred until a numeric baseline exists.
+- **Current phase: rule-based, event-driven backtester, no ML.** Stages, each shown to the owner
+  before the next: spec → loader → detectors + tests → state machine → backtest engine → report.
+- Instruments: XAUUSD first, then US30. Data: Dukascopy 5M bid CSV in UTC (one source, used
+  consistently); 1H/4H are resampled from it. Volume is tick volume, never a required feature.
+- Honest statistics only: in R after costs, in-sample/holdout split, walk-forward, every variant
+  counted, a random-entry baseline with identical exits. Nothing is called edge unless it passes
+  `RULES.md` rule 17.
+- Paper only; manual owner approval before any live trade is unchanged.
+- Rules in `docs/setup-spec.md` marked PROPOSED or OPEN are not implemented until the owner
+  answers the linked `SQ-n` question; never guess silently.
+- Sections of older documents marked "Superseded by docs/decisions/001" are history. Do not
+  delete them, or mentions of "Astra" (the owner's earlier ChatGPT model), without the owner's
+  confirmation.
 
 ## Read before editing
 

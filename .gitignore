@@ -24,7 +24,8 @@ htmlcov/
 build/
 dist/
 # All local market data (caches, snapshots, raw provider downloads) stays out of Git.
-data/
+# Anchored to the root so that source packages named data/ are not ignored.
+/data/
 artifacts/
 logs/
 *.db
@@ -48,3 +49,6 @@ checkpoints/
 .vscode/
 node_modules/
 .next/
+
+# Local, Claude-specific agent notes; never published (owner decision 2026-10-19).
+CLAUDE.md

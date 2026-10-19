@@ -1,5 +1,28 @@
 # Architecture Decision Log
 
+## 2026-10-19 — CLAUDE.md is local only; unpushed history rewritten
+
+**Context:** The owner decided that `CLAUDE.md` must never be on GitHub. It was tracked in three
+local commits, none of them pushed: `git ls-remote origin` showed `main` at `d296402`, which
+does not contain the file.
+
+**Chosen approach:** With the owner's explicit permission for unpushed commits only, the 13
+local commits after `d296402` were rewritten with
+`git filter-branch --index-filter 'git rm --cached --ignore-unmatch CLAUDE.md'`. Each rewritten
+commit differs from its original only by `CLAUDE.md` (verified per commit). `CLAUDE.md` stays
+on disk and is git-ignored. The project direction it summarized is in `AGENTS.md` and
+`docs/decisions/001-pivot-to-rule-based-setup.md`. The root ignore rule `data/` became `/data/`,
+because the unanchored pattern also ignored any source package named `data/`.
+
+**Hash mapping (old → new):** 98f5fb4 → dd49940, 2975ec5 → 57e5232, 9f47fbd → fb45965,
+9dc6952 → 355417d, 6626665 → b0c8fc7, 540b127 → 7394d6c, b6239c3 → 3e1e143, d958b3a → b63cc83,
+198f9fe → 03e6c91, b6c9479 → 2b3b149, 3a57aa5 → ed79054, b0f3c35 → f5c3275, a40ff81 → d603daa.
+References to old hashes in `AUDIT.md`, this log and `test_v1_equivalence.py` were updated.
+
+**Consequences:** The remote history is untouched. The local backup ref
+`refs/original/refs/heads/main` still contains `CLAUDE.md`; it is not pushed by
+`git push origin main` and can be deleted once the owner confirms.
+
 ## 2026-10-19 — Pivot to the mentor's rule-based setup (decision 001)
 
 **Context:** The owner replaced the ML-first direction of `VISION.md` with the mentor's setup
@@ -183,7 +206,7 @@ boolean-mask copy per session. (3) Baselines select each symbol's closes from on
 verbatim copy of the v1 history scan over 600 seeded steps with replays, conflicts, partial
 fills and branches (every decision branch asserted). They also compare engine histories and
 baseline decisions, including shuffled histories, with the v1 code, and they pin the
-synthetic v1 report SHA256 produced by the pre-optimization commit `9f47fbd`.
+synthetic v1 report SHA256 produced by the pre-optimization commit `fb45965`.
 
 | Run (Windows, CPython 3.12, one process) | Before | After |
 |---|---:|---:|

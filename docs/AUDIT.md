@@ -398,20 +398,20 @@ pekerjaan besar yang memerlukan desain terpisah dan persetujuan.
 |---|---|---|
 | A-1 hindsight universe | Accepted for the frozen equity testbed; target universe is the five instruments | `VISION.md` |
 | A-2 retrospective adjustment, discarded events | Events now stored verbatim (manifest v2); equity PIT-1 cancelled | Step 2, `VISION.md` |
-| A-3 unclosed bar ingestion | Fixed: calendar-based closed-candle guard | Step 1 (`2975ec5`) |
-| A-4 daily micro-rebalancing, misleading win rate | Fixed in v2: 10% band, round-trip metrics (v1 unchanged) | Step 3 (`6626665`) |
+| A-3 unclosed bar ingestion | Fixed: calendar-based closed-candle guard | Step 1 (`57e5232`) |
+| A-4 daily micro-rebalancing, misleading win rate | Fixed in v2: 10% band, round-trip metrics (v1 unchanged) | Step 3 (`b0c8fc7`) |
 | A-5 no random-entry or single-asset benchmark | Fixed: random_entry-v1 distributions, spy_hold-v1, equal_weight-v1 | Step 3 |
 | A-6 to A-8 execution realism, calendar, label band | Open; handled in the Step 8 design | `DESIGN_STEP8.md` |
 | B-1 secrets | No findings; gitleaks added to CI | Step 7 |
-| B-2 placeholder DB credentials | Fixed: online migrations refuse the placeholder | Step 5 (`d958b3a`) |
+| B-2 placeholder DB credentials | Fixed: online migrations refuse the placeholder | Step 5 (`b63cc83`) |
 | B-3 pickle artifacts | Open (no loader exists); see Step 8 risks | `DESIGN_STEP8.md` |
 | B-4 no CI | Workflow prepared locally; push awaits owner permission | Step 7 |
-| C-1 silent cache overwrite | Fixed: versioned, never-overwritten snapshots | Step 2 (`9f47fbd`) |
-| C-2 O(n²) backtest | Fixed: 6x faster, byte-identical v1 report | Step 4 (`9dc6952`) |
+| C-1 silent cache overwrite | Fixed: versioned, never-overwritten snapshots | Step 2 (`fb45965`) |
+| C-2 O(n²) backtest | Fixed: 6x faster, byte-identical v1 report | Step 4 (`355417d`) |
 | C-3 unused safety settings | Documented as reserved | Step 5 |
 | C-4 layering, double validation, model identity | Fixed | Step 5 |
 | C-5 lock without hashes | Open (CI uses the exact lock) | Step 7 |
 | C-6 coverage gaps | Improved (validation 100%, service 100%); total 95% | Steps 1–5 |
 | D-1 to D-6 documentation gaps | Fixed | Step 6 |
-| D-7/D-8 naming, "Astra" | Resolved | Step 0 (`98f5fb4`) |
+| D-7/D-8 naming, "Astra" | Resolved | Step 0 (`dd49940`) |
 
