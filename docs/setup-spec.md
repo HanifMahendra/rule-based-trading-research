@@ -1,6 +1,7 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.3 (draft)**, 2026-10-19. v0.2 recorded the owner's answers to SQ-1 to
+- Version: **spec v0.4 (draft)**, 2026-10-19. v0.4 confirms the 4H grid against TradingView
+  (SQ-2) and records SQ-26 (TP fill rule, SL stop orders, SL slippage). Earlier: v0.2 recorded the owner's answers to SQ-1 to
   SQ-4 and SQ-22 and the float64/epsilon decision. v0.3 records SQ-24 and SQ-25, confirms R-D5
   and the time-based holdout, and adds `fill_through_ticks` and the per-instrument tick size.
 - Decision record: `docs/decisions/001-pivot-to-rule-based-setup.md`
@@ -78,6 +79,15 @@ Framework: TTrades/ICT. (OWNER)
   candles from TradingView; a comparison tool reports, per candle, the matching resampled
   candle and the OHLC differences. TradingView's XAUUSD feed is not Dukascopy, so prices may
   differ slightly; the check is mainly about candle boundaries.
+- **R-D7b (OWNER, SQ-2, confirmed 2026-10-19)** The owner verified the grid manually in
+  TradingView (XAUUSD OANDA 4H, chart timezone UTC+7). Observed candle open times: Friday
+  2026-03-06 01:00 WIB (EST); Monday 2026-03-09 04:00 WIB (EDT, probably the first candle of
+  that week, O = H); Monday 2025-11-03 09:00 WIB (EST). All match the 17:00 America/New_York
+  anchor and are automated tests. The OHLC comparison of R-D7a is no longer required.
+- **R-D7c (OWNER)** The first candle of each week is labeled at its grid point (for example
+  04:00 WIB in EDT) although data starts at the market open. The part of a candle that falls in
+  calendar-closed time is an expected gap, so the week-opening candle is not automatically
+  incomplete (tested).
 - **R-D8 (OWNER, SQ-3)** A 1H/4H candle is **complete** when it contains every 5M bar that the
   market calendar (`metals_calendar`) expects inside it. An incomplete candle is flagged and
   must never produce a signal. Expected closures (weekend, daily break, modeled holidays) do not
@@ -217,9 +227,13 @@ Checked per candle in this order (OWNER):
 - **R-E2a (OWNER, SQ-25)** Fill strictness is a parameter separate from the epsilon:
   `fill_through_ticks` (default 0 = touch fills; variant 1 tick). A buy limit fills when
   `low ≤ limit − fill_through_ticks × tick_size` (within epsilon); a sell limit when
-  `high ≥ limit + fill_through_ticks × tick_size`. It applies to entry limit orders only
-  (SQ-26 asks about the TP exit).
+  `high ≥ limit + fill_through_ticks × tick_size`. It applies to entry limits and, per SQ-26,
+  to take-profit exits (a long position's TP is a sell limit).
 - **R-E3 (OWNER)** If SL and TP are both touched in the same candle, SL is assumed first.
+- **R-E11 (OWNER, SQ-26)** The SL is a stop order: it triggers as soon as price touches it
+  (within epsilon), with no trade-through requirement (conservative). Its fill price includes
+  `sl_slippage_ticks` of adverse slippage, default 0, reserved for later variants. Measuring
+  slippage in ticks (like `fill_through_ticks`) is an agent choice the owner may change.
 - **R-E4 (OWNER)** Cost per trade = spread + commission, parameters per instrument.
 - **R-E5 (OWNER)** One active position per instrument.
 - **R-E6 (PROPOSED, SQ-13)** The fill price is the limit price, even if the candle opens below it
@@ -250,7 +264,8 @@ Checked per candle in this order (OWNER):
 | `timeout_n` | Pending-order timeout (5M candles) | unknown | — | OPEN (SQ-17) |
 | `breakeven` | BE trigger | structure | +1R | OWNER |
 | `spread`, `commission` | Cost per trade, per instrument | unknown | — | OPEN (SQ-21) |
-| `fill_through_ticks` | Ticks price must trade beyond an entry limit | 0 (touch) | 1 | OWNER |
+| `fill_through_ticks` | Ticks price must trade beyond an entry or TP limit | 0 (touch) | 1 | OWNER |
+| `sl_slippage_ticks` | Adverse slippage on SL stop fills | 0 | later | OWNER (unit: agent) |
 | `tick_size` | Price increment, per instrument | unknown for XAUUSD | — | OPEN (SQ-27) |
 | `price_epsilon` | Float comparison tolerance (price units) | 1e-6 | — | OWNER |
 
@@ -317,8 +332,9 @@ configurations. Every configuration that is run counts as a trial (section 9).
 Answered for the **loader** (2026-10-19):
 
 - **SQ-1** Answered: Dukascopy XAUUSD 5M, bid, UTC (R-D1a). The US30 source is still open.
-- **SQ-2** Answered: TradingView forex/metals grid, anchor 17:00 America/New_York, as a
-  parameter, verified against the owner's TradingView 4H OHLC (R-D7, R-D7a).
+- **SQ-2** Answered and **confirmed**: TradingView forex/metals grid, anchor 17:00
+  America/New_York, as a parameter. Verified manually by the owner on three candle open times
+  across both DST regimes; those observations are automated tests (R-D7, R-D7b, R-D7c).
 - **SQ-3** Answered: incomplete candles are flagged and never produce signals (R-D8).
 - **SQ-4** Answered: holdout = last 25%; walk-forward 6-month train, 2-month test, rolling (R-V3).
 
@@ -329,10 +345,11 @@ Raised while building the loader:
 - **SQ-25** Answered: epsilon `1e-6`; `fill_through_ticks` (default 0, variant 1) separate from
   it; tick size per instrument (R-E2a, R-E9, R-E10). Correction: v0.2 called 0.001 the XAUUSD
   price step; that was not verified.
-- **SQ-26** Does `fill_through_ticks` also apply to the TP exit (a limit order too), or does TP
-  fill on touch? Proposal: same rule as the entry, which is the conservative choice.
-- **SQ-27** XAUUSD `tick_size` for the Dukascopy data. It can be read from the decimal places of
-  the owner's CSV once it is available.
+- **SQ-26** Answered: `fill_through_ticks` also applies to the TP exit; the SL is a stop order
+  that fills on touch, with `sl_slippage_ticks` (default 0) for later (R-E2a, R-E11).
+- **SQ-27** XAUUSD `tick_size`: to be derived from the Dukascopy CSV (decimal places and the
+  smallest price increment that occurs). Blocked: the download failed because the internet
+  provider's DNS blocks `datafeed.dukascopy.com` (2026-10-19).
 
 Needed before the **detectors**:
 

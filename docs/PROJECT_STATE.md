@@ -5,12 +5,13 @@ Last updated: 2026-10-19 (Asia/Jakarta)
 ## Current phase
 
 **Rule-based backtester for the mentor's setup, no ML** (`docs/decisions/001`, 2026-10-19).
-Stage 1 (specification, `docs/setup-spec.md` v0.3) and stage 2 (5M CSV loader and 1H/4H
-resampling, `src/trading_agent/mentor/data/`) of 6 are done. Stage 2 is verified on synthetic
-data only: no Dukascopy XAUUSD CSV is present yet, and the 17:00 New York grid still awaits the
-owner's TradingView 4H OHLC comparison. Owner checkpoint: review of stage 2, then the
-detector-stage questions SQ-5 to SQ-12, SQ-26 and SQ-27. Epsilon price comparisons and the
-`fill_through_ticks` limit-fill rule (`mentor/prices.py`, `mentor/instruments.py`) exist and
+Stage 1 (specification, `docs/setup-spec.md` v0.4) and stage 2 (5M CSV loader and 1H/4H
+resampling, `src/trading_agent/mentor/data/`) of 6 are done. The 17:00 New York 4H grid is
+confirmed against the owner's TradingView observations. Stage 2 is verified on synthetic data
+only: the Dukascopy download is blocked by the internet provider's DNS, so no XAUUSD CSV is
+present yet. Owner checkpoint: review of stage 2, then the
+detector-stage questions SQ-5 to SQ-12 and SQ-27. Epsilon price comparisons, the
+`fill_through_ticks` limit-fill rule (entries and TP) and SL stop/slippage helpers (`mentor/prices.py`, `mentor/instruments.py`) exist and
 are tested; the engine that uses them does not exist yet.
 
 > **Superseded by docs/decisions/001**: the paragraph below describes the state before the
@@ -94,13 +95,14 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 - Ruff: passed.
 - Mypy strict mode: passed for 43 source files.
-- Pytest: 250 passed; total measured coverage 96%; governance 100%, cache 98% (the POSIX
+- Pytest: 258 passed; total measured coverage 96%; governance 100%, cache 98% (the POSIX
   hard-link branch cannot run on Windows); mentor loader, prices and instruments 100%,
   resample 98% (two defensive guards unreachable with validated input).
 - Mentor stage 2: column/timezone/offset/DST/grid/duplicate/order/OHLC validation, gap
   classification against the metals calendar, closed-window fillers dropped and moving bars
   rejected (R-D5a), the 17:00 New York 4H
-  grid in winter, summer and across the DST change, completeness flags, missing buckets,
+  grid in winter, summer and across the DST change, the owner's three TradingView candle
+  open times, a complete week-opening candle, completeness flags, missing buckets,
   future-mutation invariance of closed candles, the TradingView comparison and both CLI
   commands. Performance on five synthetic years (358,224 bars): load 3.0 s, 1H+4H resample 1.6 s.
 - Closed-candle guard: XNYS sessions/early closes, 24/7, FX and metals weekly schedules,
@@ -166,11 +168,10 @@ Pushing the prepared CI workflow needs the owner's permission.
 ## Decisions requiring user input
 
 - PostgreSQL stays dormant until the owner decides otherwise.
-- Open questions in `docs/setup-spec.md` section 11: SQ-5 to SQ-12, SQ-26 and SQ-27 before the
+- Open questions in `docs/setup-spec.md` section 11: SQ-5 to SQ-12 and SQ-27 before the
   detectors; SQ-13 to SQ-21 before the engine; SQ-22 (final edge gate) and SQ-23 later.
-  SQ-1 to SQ-4, SQ-24 and SQ-25 are answered.
-- The Dukascopy XAUUSD 5M CSV (none is present in `data/` yet) and TradingView 4H OHLC values
-  for the grid check.
+  SQ-1 to SQ-4 and SQ-24 to SQ-26 are answered.
+- How to obtain the Dukascopy XAUUSD 5M data: the provider's DNS blocks the datafeed host.
 - Before any push: the owner reviews `git grep -i claude` and the full messages of every commit
   to be pushed; no co-author trailer or Claude/Claude Code attribution is allowed.
 - TTrades concept definitions (the owner's Pine Script files) before detector work.

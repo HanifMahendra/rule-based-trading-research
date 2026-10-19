@@ -7,11 +7,14 @@ import pytest
 from trading_agent.mentor.instruments import DEFAULT_PRICE_EPSILON, InstrumentSpec
 from trading_agent.mentor.prices import (
     buy_limit_filled,
+    buy_stop_triggered,
     price_above,
     price_at_or_above,
     price_at_or_below,
     price_below,
     sell_limit_filled,
+    sell_stop_triggered,
+    stop_fill_price,
 )
 
 SPEC = InstrumentSpec(symbol="TEST", tick_size=0.01)  # test value, not a real tick
@@ -68,3 +71,34 @@ def test_fill_through_one_tick_needs_price_beyond_the_limit() -> None:
 def test_negative_fill_through_fails() -> None:
     with pytest.raises(ValueError, match="fill_through_ticks"):
         buy_limit_filled(low=1.0, limit=1.0, spec=SPEC, fill_through_ticks=-1)
+
+
+def test_take_profit_limits_use_the_same_fill_through_rule() -> None:
+    # A long position's TP is a sell limit; a short position's TP is a buy limit (SQ-26).
+    assert sell_limit_filled(high=2010.0, limit=2010.0, spec=SPEC)
+    assert not sell_limit_filled(high=2010.0, limit=2010.0, spec=SPEC, fill_through_ticks=1)
+    assert sell_limit_filled(high=2010.01, limit=2010.0, spec=SPEC, fill_through_ticks=1)
+    assert not buy_limit_filled(low=1990.0, limit=1990.0, spec=SPEC, fill_through_ticks=1)
+
+
+def test_stops_trigger_on_touch_without_trading_through() -> None:
+    # A long position's SL is a sell stop; a short position's SL is a buy stop.
+    assert sell_stop_triggered(low=1990.0, stop=1990.0, spec=SPEC)
+    assert sell_stop_triggered(low=1990.0 + 1e-9, stop=1990.0, spec=SPEC)
+    assert not sell_stop_triggered(low=1990.01, stop=1990.0, spec=SPEC)
+    assert buy_stop_triggered(high=2010.0, stop=2010.0, spec=SPEC)
+    assert not buy_stop_triggered(high=2009.99, stop=2010.0, spec=SPEC)
+
+
+def test_stop_fill_price_applies_adverse_slippage_in_ticks() -> None:
+    assert stop_fill_price(stop=1990.0, side="sell", spec=SPEC) == 1990.0
+    assert stop_fill_price(stop=1990.0, side="sell", spec=SPEC, slippage_ticks=2) == pytest.approx(
+        1989.98
+    )
+    assert stop_fill_price(stop=2010.0, side="buy", spec=SPEC, slippage_ticks=2) == pytest.approx(
+        2010.02
+    )
+    with pytest.raises(ValueError, match="slippage_ticks"):
+        stop_fill_price(stop=1990.0, side="sell", spec=SPEC, slippage_ticks=-1)
+    with pytest.raises(ValueError, match="side"):
+        stop_fill_price(stop=1990.0, side="hold", spec=SPEC)  # type: ignore[arg-type]

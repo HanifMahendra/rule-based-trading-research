@@ -1,5 +1,27 @@
 # Architecture Decision Log
 
+## 2026-10-19 — Message fixes, LF messages, SQ-26 and grid confirmation
+
+**Context:** Owner approved correcting two stale commit messages and answered SQ-26; the
+owner verified the 4H grid in TradingView and asked for a Dukascopy download.
+
+**Decisions and actions:**
+- Two unpushed commit messages were corrected (the perf commit's golden-hash reference and the
+  pivot commit's mention of `CLAUDE.md`). The earlier `--msg-filter` passes had written CRLF
+  line endings on Windows; all unpushed messages were normalized to LF with a byte-level
+  filter. Trees are identical before and after every pass (verified per commit); hash
+  references were updated (mapping in the CLAUDE.md entry below).
+- *SQ-26:* `fill_through_ticks` applies to entry limits and take-profit exits; the SL is a stop
+  order that triggers on touch, with `sl_slippage_ticks` (default 0) for later
+  (`sell_stop_triggered`, `buy_stop_triggered`, `stop_fill_price` in `mentor/prices.py`).
+- *SQ-2 confirmed:* three TradingView candle open times (EST and EDT) are automated tests, as is
+  the completeness of the week-opening candle whose first hour is an expected closure.
+- *Dukascopy download blocked:* `npx dukascopy-node` failed with "fetch failed" and wrote an
+  empty CSV (removed). The internet provider's DNS resolves `datafeed.dukascopy.com` to
+  `block.myrepublic.co.id`; a public resolver returns the real address. The agent did not
+  bypass the block; the owner decides how to obtain the data. SQ-27 (XAUUSD tick size) and the
+  real-data checks wait for it.
+
 ## 2026-10-19 — Commit messages without attribution (second local rewrite)
 
 **Context:** The owner requires that no pushed commit carries a co-author trailer or
@@ -79,11 +101,11 @@ on disk and is git-ignored. The project direction it summarized is in `AGENTS.md
 `docs/decisions/001-pivot-to-rule-based-setup.md`. The root ignore rule `data/` became `/data/`,
 because the unanchored pattern also ignored any source package named `data/`.
 
-**Hash mapping (original → current, after this rewrite and the trailer rewrite below):**
-98f5fb4 → 18c7b57, 2975ec5 → d98e060, 9f47fbd → 4b8574d, 9dc6952 → f393481,
-6626665 → ebca041, 540b127 → 52de059, b6239c3 → 32e365d, d958b3a → b7b63e3,
-198f9fe → 860e0e4, b6c9479 → b642737, 3a57aa5 → 9f23e12, b0f3c35 → 36e666b,
-a40ff81 → cdeb8c2. References in `AUDIT.md`, this log and `test_v1_equivalence.py` use the
+**Hash mapping (original → current, after this rewrite and the message rewrites above):**
+98f5fb4 → 5ed3b28, 2975ec5 → 5af0bc8, 9f47fbd → f9e05e2, 9dc6952 → 6f15164,
+6626665 → e0532b6, 540b127 → 7561434, b6239c3 → 5ec11b0, d958b3a → 5dcb8e8,
+198f9fe → 5eae3c5, b6c9479 → 600f4e6, 3a57aa5 → 92180f7, b0f3c35 → 1ef55fa,
+a40ff81 → 08c7e4d. References in `AUDIT.md`, this log and `test_v1_equivalence.py` use the
 current hashes.
 
 **Consequences:** The remote history is untouched. The local backup ref was deleted with the
@@ -272,7 +294,7 @@ boolean-mask copy per session. (3) Baselines select each symbol's closes from on
 verbatim copy of the v1 history scan over 600 seeded steps with replays, conflicts, partial
 fills and branches (every decision branch asserted). They also compare engine histories and
 baseline decisions, including shuffled histories, with the v1 code, and they pin the
-synthetic v1 report SHA256 produced by the pre-optimization commit `4b8574d`.
+synthetic v1 report SHA256 produced by the pre-optimization commit `f9e05e2`.
 
 | Run (Windows, CPython 3.12, one process) | Before | After |
 |---|---:|---:|

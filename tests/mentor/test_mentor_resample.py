@@ -228,3 +228,37 @@ def test_reference_comparison_validates_inputs(bars: BarFactory) -> None:
     reference["close"] = 1.0
     with pytest.raises(ValueError, match="tolerance"):
         compare_with_reference(htf, reference, reference_timezone="UTC", tolerance=0.0)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "wib_label"),
+    [
+        # Owner's TradingView check (XAUUSD OANDA 4H, chart in UTC+7), 2026-10-19.
+        ("2026-03-05 12:00", "2026-03-06 00:00", "2026-03-06 01:00"),  # Friday, EST
+        ("2026-03-08 20:00", "2026-03-09 03:00", "2026-03-09 04:00"),  # Monday week open, EDT
+        ("2025-11-02 20:00", "2025-11-03 06:00", "2025-11-03 09:00"),  # Monday, EST
+    ],
+)
+def test_4h_grid_matches_owner_tradingview_observations(
+    bars: BarFactory, start: str, end: str, wib_label: str
+) -> None:
+    htf = resample(_load(bars(start, end)), Timeframe.H4).frame
+    labels = set(htf["open_time"].dt.tz_convert("Asia/Jakarta"))
+    assert pd.Timestamp(wib_label, tz="Asia/Jakarta") in labels
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "week_open_utc"),
+    [
+        ("2026-03-08 12:00", "2026-03-09 03:00", "2026-03-08 21:00"),  # EDT: 17:00 NY = 04:00 WIB
+        ("2025-11-02 12:00", "2025-11-03 06:00", "2025-11-02 22:00"),  # EST: 17:00 NY = 05:00 WIB
+    ],
+)
+def test_week_opening_candle_is_complete_although_its_first_hour_is_closed(
+    bars: BarFactory, start: str, end: str, week_open_utc: str
+) -> None:
+    # The candle is labeled at the 17:00 New York grid point; metals open at 18:00, so the
+    # first hour is an expected closure and must not make the candle incomplete.
+    candle = _row(resample(_load(bars(start, end)), Timeframe.H4).frame, week_open_utc)
+    assert candle["bar_count"] == candle["expected_bar_count"] == 36
+    assert candle["complete"]
