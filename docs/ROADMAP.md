@@ -11,6 +11,13 @@ Phases 6–17 below are the pre-2026-10-18 plan. The proposed replacement is in
 document to match `VISION.md` (concept detectors, crypto/FX/gold instruments, drift-triggered
 retraining, owner approval records).
 
+> **Superseded by docs/decisions/001** (2026-10-19): the `DESIGN_STEP8.md` proposal is not
+> adopted, and phases 6–17 below are no longer the plan. The current phase is a rule-based
+> backtester for the mentor's setup (`docs/setup-spec.md`) on XAUUSD, then US30, built in the
+> order spec → loader → detectors → state machine → backtest engine → report. A revised phase
+> table will be drafted after that phase. The governance text at the end of this file still
+> applies.
+
 | Phase | Deliverable | Current status |
 |---|---|---|
 | 0 | Local Python/config/logging/tests, PostgreSQL/Alembic, repository docs/scripts | Implemented; native DB integration still unverified |

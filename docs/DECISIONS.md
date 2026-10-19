@@ -1,5 +1,20 @@
 # Architecture Decision Log
 
+## 2026-10-19 — Pivot to the mentor's rule-based setup (decision 001)
+
+**Context:** The owner replaced the ML-first direction of `VISION.md` with the mentor's setup
+codified as rules. Full record: `docs/decisions/001-pivot-to-rule-based-setup.md`.
+
+**Chosen approach:** Owner decisions are recorded as numbered files under `docs/decisions/`;
+this log keeps a short pointer entry for each. The setup specification is
+`docs/setup-spec.md`, the source of truth for the rule-based code. Superseded sections of
+`VISION.md`, `DESIGN_STEP8.md`, `ROADMAP.md`, `PROJECT_STATE.md`, `AGENTS.md` and `README.md`
+carry the note "Superseded by docs/decisions/001"; nothing was deleted.
+
+**Consequences:** Current phase is a rule-based backtester without ML, on XAUUSD then US30 at
+4H/1H/5M from one broker's 5M CSV. `RULES.md` is unchanged, including the edge gate. No code has
+changed.
+
 ## 2026-10-18 — Local CI workflow and secret scanning (Step 7)
 
 **Context:** Audit B-4: there was no CI or automated secret scanning. The owner asked for the

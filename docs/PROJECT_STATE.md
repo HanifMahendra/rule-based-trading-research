@@ -1,8 +1,17 @@
 # Project State
 
-Last updated: 2026-10-18 (Asia/Jakarta)
+Last updated: 2026-10-19 (Asia/Jakarta)
 
 ## Current phase
+
+**Rule-based backtester for the mentor's setup, no ML** (`docs/decisions/001`, 2026-10-19).
+Stage 1 of 6 (specification) is drafted in `docs/setup-spec.md` with open questions SQ-1 to
+SQ-23. Nothing of the backtester is implemented. Owner checkpoint: approval of the module plan
+and answers to SQ-1 to SQ-4 before the loader.
+
+> **Superseded by docs/decisions/001**: the paragraph below describes the state before the
+> pivot. The Step 8 design is no longer awaiting approval, and the five-instrument target no
+> longer applies.
 
 Post-audit remediation (owner-approved plan in `VISION.md` section 8), after verified Phase 5
 RESEARCH_ONLY engineering. Step 0 (model-agnostic agent rules, owner vision record), Step 1 (closed-candle guard on
@@ -134,14 +143,22 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 ## Next planned milestone
 
-Owner review of `DESIGN_STEP8.md`. After approval, the design's section 9 order applies:
-instrument specs, Binance pipeline, Dukascopy pipeline, ledger v2, detectors, model (a).
+Owner approval of the rule-based backtester module plan, then stage 2: the 5M CSV loader
+(validation, UTC storage, WIB display, gap and duplicate report) and 1H/4H resampling.
 Pushing the prepared CI workflow needs the owner's permission.
+
+> **Superseded by docs/decisions/001**: "Owner review of `DESIGN_STEP8.md`. After approval, the
+> design's section 9 order applies: instrument specs, Binance pipeline, Dukascopy pipeline,
+> ledger v2, detectors, model (a)."
 
 ## Decisions requiring user input
 
 - PostgreSQL stays dormant until the owner decides otherwise.
+- Open questions SQ-1 to SQ-23 in `docs/setup-spec.md` section 11; SQ-1 to SQ-4 (data source and
+  timezone, 1H/4H alignment, incomplete candles, holdout) block the loader.
+- 5M XAUUSD CSV data from the chosen broker (none is present in `data/` yet).
 - TTrades concept definitions (the owner's Pine Script files) before detector work.
+  **Superseded by docs/decisions/001**: the definitions are now `docs/setup-spec.md`.
 
 ## Required reviewer checkpoints
 

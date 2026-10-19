@@ -7,6 +7,10 @@ The current direction (`docs/VISION.md`, 2026-10-18) targets explainable SMC/ICT
 detectors and ML on BTCUSDT, ETHUSDT, EURUSD, USDJPY and XAUUSD at 1h/4h. None of that is
 implemented yet. The US-equity pipeline below is a frozen infrastructure regression testbed.
 
+> **Superseded by docs/decisions/001** (2026-10-19): the current direction is the owner's
+> mentor setup codified as rules (`docs/setup-spec.md`), backtested on XAUUSD and then US30 at
+> 4H/1H/5M, without ML in this phase. The rule-based backtester is not implemented yet.
+
 The repository currently contains the verified quantitative foundation:
 
 - reproducible Python configuration and dormant PostgreSQL migrations;

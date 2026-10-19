@@ -4,6 +4,10 @@ Status: **design only, nothing here is implemented** (2026-10-18). This replaces
 equity PIT-1 milestone and the old Phase 6 plan. It follows `VISION.md` and `RULES.md`. Every
 implementation step below needs owner approval, tests first, and its own decision record.
 
+> **Superseded by docs/decisions/001** (2026-10-19), in part: sections 1.2, 3, 6.2, 7, 8 and 9
+> no longer apply. Sections 1.4 (cost concepts), 2.5 (worst-case intrabar ordering) and 6.1
+> (detector contract) remain useful references. Kept unchanged below as the historical record.
+
 Labels used throughout:
 - **ASSUMPTION**: a convention chosen here, to be confirmed by the owner or by data.
 - **TO VERIFY**: an external fact (file layout, license, rate) not verified in this session.
@@ -42,6 +46,9 @@ differs between instruments:
 | `usd_legs` | How a position maps to currency exposures for rule 19 |
 
 ### 1.2 Proposed defaults for the five instruments
+
+> **Superseded by docs/decisions/001**: only XAUUSD (then US30) is in scope, from one
+> broker 5M CSV source.
 
 | Instrument | Class | Calendar / day boundary | Historical | Live | Volume | ASSUMPTIONS |
 |---|---|---|---|---|---|---|
@@ -131,6 +138,9 @@ invariance is tested as in Phase 3.
   net USD exposure for the future risk engine.
 
 ## 3. Historical data pipelines
+
+> **Superseded by docs/decisions/001** for now: the Binance and Dukascopy pipelines are
+> not built. Input is a single-broker 5M CSV (`docs/setup-spec.md` section 2).
 
 ### 3.1 Binance public data (crypto)
 
@@ -232,6 +242,10 @@ k confirming bars is only knowable at t+k; using it at t would be look-ahead.
 
 ### 6.2 Implementation order
 
+> **Superseded by docs/decisions/001**: detectors follow `docs/setup-spec.md` (swing, sweep
+> TS/TBS, shift, CISD, liquidity, 4H bias, 1H context). The contract in 6.1
+> (`anchor_time` versus `confirmed_at`) is still the intended convention.
+
 1. Swing points HH/HL/LH/LL (pivot with left/right confirmation); every structure concept depends on them.
 2. PDH/PDL/PWH/PWL (depend on the configured day/week boundary).
 3. FVG (three-candle imbalance, known at the third candle's close), including mitigation/fill state.
@@ -267,6 +281,9 @@ before any fit.
 
 ## 7. Model plan (a) → (b) → (c)
 
+> **Superseded by docs/decisions/001**: no ML in the current phase; ML later only as a
+> filter (meta-labeling) and concept detector; CNN deferred.
+
 - **(a)**: logistic regression and gradient boosting on detector and technical features. Each
   instrument and timeframe is evaluated walk-forward with purged, embargoed folds. Every attempt
   goes to the experiment log, and DSR counts all logged trials. Baselines are buy-and-hold of the
@@ -283,6 +300,9 @@ before any fit.
   add a dependency (owner approval).
 
 ## 8. Revised roadmap for phases 6–17 (proposal)
+
+> **Superseded by docs/decisions/001**: this proposal was never approved and is replaced by
+> the work order spec → loader → detectors → state machine → backtest engine → report.
 
 | Phase | Deliverable | Gate |
 |---|---|---|
@@ -303,6 +323,8 @@ The old LLM and news phases (old 14–15) are dropped from the critical path; th
 re-add them later.
 
 ## 9. Implementation order after approval
+
+> **Superseded by docs/decisions/001** (see section 8 note above).
 
 1. `InstrumentSpec` and the per-asset-class registry (no I/O).
 2. Binance archive downloader and parser (ms/µs), raw cache, manifest v3, resampling; offline

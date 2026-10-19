@@ -4,13 +4,26 @@ Owner decision of 2026-10-18 (Asia/Jakarta). This document is the primary refere
 supersedes older repository assumptions where they conflict. The owner's original wording was in
 Indonesian; this is a faithful English record.
 
+> **Superseded by docs/decisions/001** (2026-10-19), in part: sections 1–4 and 8 and the open
+> question on Pine Script no longer describe the current direction. The core is now the
+> mentor's rule-based setup (`docs/setup-spec.md`) on XAUUSD, then US30, at 4H/1H/5M; ML comes
+> later only as a filter (meta-labeling) and concept detector. Sections 5–7 remain valid.
+> Kept unchanged below as the historical record.
+
 ## 1. Purpose
+
+> **Superseded by docs/decisions/001**: the mentor's rule-based setup is the primary model,
+> not an AI model. The real-money condition (explicit owner approval) still applies.
 
 Build the owner's own AI model that analyzes charts and doubles as a learning tool, especially
 for SMC/ICT concepts as taught by TTrades. A strategy may trade real money **if and only if** the
 owner has explicitly approved it.
 
 ## 2. Models (built in order)
+
+> **Superseded by docs/decisions/001**: the current phase is a rule-based backtester without
+> ML. ML returns later only as a filter (meta-labeling) and concept detector; the CNN (b) and
+> fusion (c) are deferred to experiments after a numeric baseline exists.
 
 **(a) Core: rule-based concept detectors on OHLCV.** FVG, MSS/BMS, CISD, swing HH/HL/LH/LL,
 PDH/PDL/PWH/PWL and SMT divergence become numeric features, together with the existing
@@ -31,6 +44,10 @@ a window ending at bar `t` (never screenshots). Evaluated as an ablation: kept o
 
 ## 3. Instruments and timeframes
 
+> **Superseded by docs/decisions/001**: XAUUSD first, then US30; timeframes 4H (bias), 1H
+> (context) and 5M (execution), all resampled from one 5M source. The equity testbed statement
+> still holds.
+
 - Instruments: BTCUSDT, ETHUSDT, EURUSD, USDJPY, XAUUSD.
 - Timeframes: 1h and 4h primary; daily for bias and context. Ask the owner before adding any
   other timeframe.
@@ -39,6 +56,10 @@ a window ending at bar `t` (never screenshots). Evaluated as an ablation: kept o
   performance, baselines) are validated on the existing equity data. Equity PIT-1 is cancelled.
 
 ## 4. Data
+
+> **Superseded by docs/decisions/001** for the current phase: input is a 5M OHLCV CSV from one
+> broker/source used consistently (see `docs/setup-spec.md` section 2). Binance and Dukascopy are
+> not used for now. Closed candles only, tick volume and the TradingView restriction still apply.
 
 - Historical (training/backtest), free first: Binance public data (`data.binance.vision`) for
   crypto; Dukascopy for FX and gold (bid and ask separately). Verify each source's license terms.
@@ -60,6 +81,8 @@ a window ending at bar `t` (never screenshots). Evaluated as an ablation: kept o
   only for the owner's visual validation.
 
 ## 5. Adaptive behavior
+
+> Still valid and confirmed by docs/decisions/001; not implemented in the current phase.
 
 Adaptive means retraining triggered by **statistically significant** performance degradation,
 not by a single losing trade. Use drift detection (CUSUM, Page-Hinkley, ADWIN, or a percentile
@@ -92,6 +115,9 @@ retraining. If it does not beat scheduled retraining, it is not used.
 
 ## 8. Approved work order (2026-10-18)
 
+> **Superseded by docs/decisions/001** for future work: Steps 0–8 are complete; the next work
+> order is spec → loader → detectors → state machine → backtest engine → report.
+
 Execution order: 0, 1, 2, 4, 3, then an owner checkpoint, then 5, 6, 7, 8. Step numbers follow
 `AUDIT.md` section 4.
 
@@ -120,4 +146,6 @@ previous ChatGPT model; Q10 → PostgreSQL stays dormant.
 
 - Resolved 2026-10-18: the original "Deflated Sharpe Ratio > 0" is corrected to DSR ≥ 0.95,
   combined with the random-entry percentile requirement (section 6).
-- TTrades concept definitions: awaiting the owner's Pine Script files.
+- TTrades concept definitions: awaiting the owner's Pine Script files. **Superseded by
+  docs/decisions/001**: the definitions are now the owner's written setup in
+  `docs/setup-spec.md`.

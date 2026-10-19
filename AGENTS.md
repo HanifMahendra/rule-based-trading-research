@@ -6,9 +6,13 @@ files (for example `CLAUDE.md`) import it and may only add tool-specific notes; 
 ## Read before editing
 
 1. `RULES.md` — safety and governance invariants.
-2. `docs/VISION.md` — the owner's current direction (2026-10-18). It supersedes older assumptions.
-3. `docs/PROJECT_STATE.md` — verified milestone, open risks and the next step.
-4. `docs/DECISIONS.md` — architecture decision log (append-only).
+2. `docs/decisions/` — numbered owner decisions. `001-pivot-to-rule-based-setup.md`
+   (2026-10-19) sets the current direction: the mentor's rule-based setup, no ML in this phase.
+3. `docs/setup-spec.md` — source of truth for the rule-based backtester code.
+4. `docs/VISION.md` — the owner's direction of 2026-10-18, partly superseded by decision 001
+   (sections marked "Superseded by docs/decisions/001").
+5. `docs/PROJECT_STATE.md` — verified milestone, open risks and the next step.
+6. `docs/DECISIONS.md` — architecture decision log (append-only).
 
 Treat the repository as the authoritative project state. When documentation and code disagree,
 the **code** defines actual behavior: report every discrepancy instead of silently choosing one.
@@ -73,7 +77,9 @@ src/trading_agent/
 ```
 
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,
-timeframes and models are defined in `docs/VISION.md`.
+timeframes and models are defined in `docs/decisions/001-pivot-to-rule-based-setup.md` and
+`docs/setup-spec.md` (XAUUSD then US30; 4H/1H/5M; rule-based, no ML in this phase). The
+rule-based backtester is not implemented yet.
 
 ## Commands (Windows PowerShell)
 
