@@ -61,10 +61,21 @@ class SetupRecord:
 
 
 @dataclass(frozen=True)
+class Simulated:
+    """A simulated order in its side's frame (for baselines that reuse its geometry)."""
+
+    market: SideMarket
+    setup: Setup
+    trade: Trade
+    period: Period
+
+
+@dataclass(frozen=True)
 class RunResult:
     params: SetupParams
     records: tuple[SetupRecord, ...]
     holdout_included: bool
+    simulated: tuple[Simulated, ...] = ()
 
 
 def _period_time(market: SideMarket, setup: Setup) -> pd.Timestamp:
@@ -164,15 +175,17 @@ def run_backtest(
         ),
     )
     busy_until = -1
+    simulated: list[Simulated] = []
     for market, setup, period in placed:
         assert setup.placed_index is not None
         if setup.placed_index <= busy_until:
             records.append(_record(market, setup, period, "skipped_busy", "skipped_busy"))
             continue
         trade = simulate(market, setup, params)
+        simulated.append(Simulated(market, setup, trade, period))
         busy_until = trade.end_index
         status = trade.outcome
         reason = trade.reason if trade.outcome == "cancelled" else (trade.exit_type or status)
         records.append(_record(market, setup, period, status, reason, trade))
     records.sort(key=lambda r: (r.sweep_time, SIDE_ORDER[r.side]))
-    return RunResult(params, tuple(records), include_holdout)
+    return RunResult(params, tuple(records), include_holdout, tuple(simulated))

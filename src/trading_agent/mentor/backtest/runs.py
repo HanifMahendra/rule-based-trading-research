@@ -121,6 +121,7 @@ def write_run(
     identity: dict[str, Any],
     experiment_log: Path,
     holdout_approval: str | None = None,
+    compress: bool = False,
 ) -> Path:
     """Write ``<output_root>/<run id>/`` and append the experiment log; never overwrites."""
     created = datetime.now(UTC)
@@ -128,8 +129,11 @@ def write_run(
     directory = output_root / run_id
     directory.mkdir(parents=True, exist_ok=False)
     frame = records_frame(result)
-    with (directory / "setups.csv").open("x", encoding="utf-8", newline="") as handle:
-        frame.to_csv(handle, index=False)
+    if compress:
+        frame.to_csv(directory / "setups.csv.gz", index=False, compression="gzip", mode="x")
+    else:
+        with (directory / "setups.csv").open("x", encoding="utf-8", newline="") as handle:
+            frame.to_csv(handle, index=False)
     summary = {
         "run_id": run_id,
         "created_utc": created.isoformat(),

@@ -1,6 +1,7 @@
 # Mentor setup specification (rule-based backtester)
 
-- Version: **spec v0.8 (draft)**, 2026-10-20. v0.8 excludes February–July 2023 from the
+- Version: **spec v0.9 (draft)**, 2026-10-20. v0.9 pre-registers the holdout (R-V8) and fixes
+  the report rules (R-RP1 to R-RP6) before any performance number was computed. v0.8 excludes February–July 2023 from the
   evaluation, adds the walk-forward windows (R-V7), makes `cancel_c = off` the default
   (owner) and adds the engine conventions (R-EN1 to R-EN5). v0.7 added the 2021–2023 data, the frozen
   evaluation periods (R-V6), the price-unit fill-through (R-E2a), the owner's defaults for the
@@ -540,6 +541,34 @@ is run counts as a trial (section 9).
   with identical exit rules** (same SL, TP, BE and cancellation logic). Until the owner makes a
   final decision on how rule 17 applies, every report states that it is **not an edge-gate
   evaluation**.
+
+### Report rules (owner plan of 2026-10-20; details PROVISIONAL)
+
+Fixed before any in-sample performance number was computed.
+
+- **R-RP1** Metrics (R-P3, R-P4) use exited trades only (TP, SL, BE), after costs, in exit order
+  for the drawdown. The expectancy carries a 95% percentile bootstrap interval over trades
+  (10,000 resamples, fixed seed 20261020), which assumes independent trades; every metric is
+  shown with its number of trades.
+- **R-RP2 (OWNER)** Main result: the four pre-registered configurations (R-V8), fixed, without
+  tuning, in sample. `ANY` is also split by sweep type; every configuration by side.
+- **R-RP3 (OWNER)** Secondary walk-forward analysis for the same four configurations only: on each
+  training window (R-V7) the `walk_forward` combination (81) with the highest expectancy among
+  those with at least 20 exited trades is chosen (ties: earlier in the grid order) and scored on
+  the following test window; the fixed configuration is scored on the same test windows. A setup
+  belongs to a window by its order placement time.
+- **R-RP4 (OWNER design, PROVISIONAL details)** Random-entry baselines, 200 seeds per real
+  in-sample order: same side, same geometry (entry offset from the placement close, stop, target
+  and invalidation distances), at a random in-sample candle (never the excluded range), simulated
+  with the same lifecycle and costs. Baseline 1: only candles where the 4H bias points in the
+  order's direction. Baseline 2 (owner): any candle, with rule d switched off because it is
+  itself a bias filter. Random orders are simulated independently. Reported: the real
+  expectancy and R per order against the baseline distributions (median, p5, p95, percentile).
+- **R-RP5 (OWNER)** The 48-run mandatory grid is a descriptive comparison, never a selection.
+- **R-RP6 (OWNER)** The report states that it is not an edge-gate evaluation (rule 17), states
+  the total number of trials (mentor backtest runs in the experiment log and distinct parameter
+  sets), reports the excluded and problem periods separately, and never builds the holdout.
+  Markdown in `reports/` (committed); the full numbers as JSON under `artifacts/`.
 
 ## 10. Testing
 

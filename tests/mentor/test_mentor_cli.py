@@ -163,3 +163,59 @@ def test_mentor_backtest_runs_a_grid_without_the_holdout(
         assert len(frame) > 0
         assert "holdout" not in set(frame["period"])
     assert len((tmp_path / "log.jsonl").read_text(encoding="utf-8").splitlines()) == 2
+
+
+def test_mentor_report_writes_markdown_and_json_without_the_holdout(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    bars: BarFactory,
+    csv_writer: CsvWriter,
+) -> None:
+    source = bars("2024-01-08 00:00", "2024-02-17 00:00")
+    walk = np.cumsum(np.random.default_rng(11).normal(0, 0.8, len(source)))
+    for column in ("open", "high", "low", "close"):
+        source[column] = source[column] + walk
+    path = csv_writer(source, tmp_path / "xauusd.csv")
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[periods]\n"
+        'evaluation_start = "2024-01-08T00:00:00Z"\n'
+        'evaluation_end = "2024-02-16T00:00:00Z"\n'
+        "holdout_fraction = 0.25\n"
+        'holdout_start = "2024-02-06T00:00:00Z"\n'
+        'problem_start = "2024-02-16T00:00:00Z"\n'
+        'frozen_on = "2024-01-01"\n'
+        "[grids.mandatory]\n"
+        "spread = [0.2, 0.3]\n"
+        "[grids.walk_forward]\n"
+        "min_rr = [1.5, 2.0]\n"
+        "[holdout_preregistration]\n"
+        'registered_on = "2024-01-01"\n'
+        "common = { spread = 0.3 }\n"
+        'configs = [{ sweep_variant = "ANY", context_1h = false }]\n',
+        encoding="utf-8",
+    )
+    output = tmp_path / "reports" / "report.md"
+    log = tmp_path / "log.jsonl"
+    argv = [
+        "mentor-report", str(path), "--source-timezone", "UTC", "--config", str(config),
+        "--output", str(output), "--json-output", str(tmp_path / "report.json"),
+        "--output-root", str(tmp_path / "runs"), "--experiment-log", str(log), "--seeds", "3",
+    ]
+
+    summary = _run(monkeypatch, capsys, *argv)
+
+    text = output.read_text(encoding="utf-8")
+    assert "not an edge-gate evaluation" in text
+    assert "The holdout is closed" in text
+    assert f"{summary['trials_logged']} mentor backtest runs are logged" in text
+    payload = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert len(payload["main"]) == 1 and len(payload["grid"]) == 2
+    assert len(payload["main"][0]["aligned"]["expectancy"]) == 3
+    for run in (tmp_path / "runs").iterdir():
+        logged = json.loads((run / "run.json").read_text(encoding="utf-8"))
+        assert logged["holdout_included"] is False
+    monkeypatch.setattr("sys.argv", ["sia", *argv])
+    with pytest.raises(FileExistsError):
+        main()

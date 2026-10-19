@@ -120,6 +120,19 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="OWNER_APPROVAL",
         help="Owner's approval text; without it the holdout is never simulated",
     )
+    report_cmd = subparsers.add_parser(
+        "mentor-report", help="In-sample report (main result, grid, walk-forward, baselines)"
+    )
+    _add_mentor_data_arguments(report_cmd)
+    report_cmd.add_argument("--slot-bounds", type=Path, help="<5M CSV>.uncertain.csv")
+    report_cmd.add_argument("--config", type=Path, required=True)
+    report_cmd.add_argument("--output", type=Path, required=True, help="New Markdown file")
+    report_cmd.add_argument("--json-output", type=Path, help="New JSON file (default: artifacts)")
+    report_cmd.add_argument("--output-root", type=Path, default=Path("artifacts/mentor/runs"))
+    report_cmd.add_argument(
+        "--experiment-log", type=Path, default=Path("artifacts/experiments/log.jsonl")
+    )
+    report_cmd.add_argument("--seeds", type=int, default=200, help="Random-entry seeds")
     prereg = subparsers.add_parser(
         "mentor-preregister", help="Log the pre-registered holdout configurations as a record"
     )
@@ -215,7 +228,9 @@ def main() -> None:
                 provider, symbol, start, args.end, snapshot, calendar=calendar, now=now
             )
             _log_ingested(logger, result, snapshot)
-    elif args.command in ("mentor-load", "mentor-verify-htf", "mentor-detect", "mentor-backtest"):
+    elif args.command in (
+        "mentor-load", "mentor-verify-htf", "mentor-detect", "mentor-backtest", "mentor-report"
+    ):
         _run_mentor_data_command(args)
     elif args.command == "mentor-preregister":
         from trading_agent.backtest.comparison import append_experiment_log
@@ -294,6 +309,9 @@ def _run_mentor_data_command(args: argparse.Namespace) -> None:
         return
     if args.command == "mentor-backtest":
         _run_mentor_backtest(args, bars, grid)
+        return
+    if args.command == "mentor-report":
+        _run_mentor_report(args, bars, grid)
         return
     if args.command == "mentor-load":
         candles = tuple(resample(bars, tf, grid=grid) for tf in (Timeframe.H1, Timeframe.H4))
@@ -375,6 +393,60 @@ def _run_mentor_backtest(args: argparse.Namespace, bars: Any, grid: Any) -> None
         written.append({"output": str(directory), "counts": counts(result)})
     print(json.dumps({"runs": len(written), "holdout_included": bool(args.include_holdout),
                       "first": written[0] if written else None}, indent=2))
+
+
+def _run_mentor_report(args: argparse.Namespace, bars: Any, grid: Any) -> None:
+    import sys
+
+    from trading_agent.mentor.backtest.runs import MarketCache, code_version, file_sha256
+    from trading_agent.mentor.data import resample
+    from trading_agent.mentor.data.histdata import read_slot_bounds
+    from trading_agent.mentor.detectors import candles_from_bars, candles_from_htf
+    from trading_agent.mentor.periods import load_periods
+    from trading_agent.mentor.report.build import build_report, report_json
+    from trading_agent.mentor.report.markdown import render
+    from trading_agent.mentor.strategy.params import SetupParams
+
+    json_output = args.json_output or Path("artifacts/mentor/reports") / (
+        args.output.stem + ".json"
+    )
+    for target in (args.output, json_output):
+        if target.exists():
+            raise FileExistsError(f"{target} exists; reports are never overwritten")
+    bounds = read_slot_bounds(args.slot_bounds) if args.slot_bounds else None
+    cache = MarketCache(
+        candles_from_bars(bars, bounds),
+        candles_from_htf(resample(bars, Timeframe.H4, grid=grid)),
+        candles_from_htf(resample(bars, Timeframe.H1, grid=grid)),
+    )
+    identity = {
+        "data": {str(args.path): file_sha256(args.path)},
+        "slot_bounds": {str(args.slot_bounds): file_sha256(args.slot_bounds)}
+        if args.slot_bounds
+        else None,
+        "config": {str(args.config): file_sha256(args.config)},
+        "code": code_version(Path.cwd()),
+    }
+    report = build_report(
+        cache,
+        load_periods(args.config),
+        args.config,
+        identity,
+        args.output_root,
+        args.experiment_log,
+        base=SetupParams(grid=grid),
+        seeds=args.seeds,
+        progress=lambda message: print(message, file=sys.stderr, flush=True),
+    )
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    json_output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(render(report))
+    with json_output.open("x", encoding="utf-8") as handle:
+        handle.write(report_json(report))
+    print(json.dumps({"report": str(args.output), "json": str(json_output),
+                      "distinct_runs": report.distinct_runs,
+                      "trials_logged": report.trials_logged}, indent=2))
 
 
 def _log_ingested(logger: BoundLogger, result: NormalizedMarketData, snapshot: Path) -> None:
