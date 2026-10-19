@@ -213,7 +213,7 @@ def test_engine_history_and_baseline_decisions_match_v1() -> None:
 
 
 # SHA256 of the v1 comparison report for `panel()` produced by the pre-optimization code at
-# commit fb45965 (before Step 4). Any change in v1 behavior or report bytes breaks this.
+# commit 4b8574d (before Step 4). Any change in v1 behavior or report bytes breaks this.
 V1_REPORT_SHA256 = "31329c9673e37e3ad4d7b2e8af3cb33dc8f4504db86684de0e3033de969edaad"
 
 
