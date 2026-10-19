@@ -516,6 +516,25 @@ is run counts as a trial (section 9).
   months, test 2 months, step 2 months, complete windows only, so a window never spans the
   excluded range and the two sides are never joined into one series. This gives 9 + 6 = 15
   windows; the unused tails are January 2023 and 2025-02-01 to 2025-02-11.
+- **R-V8 (OWNER, 2026-10-20) Holdout pre-registration**, written before any in-sample
+  performance number was computed. The holdout will only evaluate these four configurations,
+  with exactly these parameters: `cancel_a = on`, `cancel_c = off`, `spread = 0.30`, every other
+  parameter at its spec v0.8 default, and `sweep_variant × context_1h`:
+
+  | `sweep_variant` | `context_1h` | params id |
+  |---|---|---|
+  | ANY | on | `d6b2f7e9eb7f` |
+  | ANY | off | `cd8e10ef5830` |
+  | TBS_only | on | `9be589245a3a` |
+  | TBS_only | off | `0cf33d60a374` |
+
+  No other configuration may be evaluated on the holdout: no tuned parameters, no grid, no
+  walk-forward selection. The list is in `configs/mentor/xauusd.toml`
+  (`[holdout_preregistration]`) and in the experiment log (`kind = holdout_preregistration`).
+  `sia mentor-backtest --include-holdout` refuses any other parameter set before reading data,
+  even with an approval text (tested). A params id changes when any parameter or default
+  changes, so a later change of defaults also blocks the holdout until re-registered by the
+  owner.
 - **R-V4 (OWNER, `RULES.md` rule 17)** No result is called edge unless it passes the edge gate.
 - **R-V5 (OWNER, SQ-22)** Reports are in R. The edge comparison is a **random-entry baseline
   with identical exit rules** (same SL, TP, BE and cancellation logic). Until the owner makes a

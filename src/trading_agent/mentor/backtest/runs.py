@@ -146,3 +146,36 @@ def write_run(
     append_experiment_log(experiment_log, [{**summary, "output": str(directory)}])
     return directory
 
+
+
+def load_preregistered(config: Path, base: SetupParams | None = None) -> tuple[SetupParams, ...]:
+    """The holdout configurations pre-registered in ``[holdout_preregistration]`` (R-V8)."""
+    with config.open("rb") as handle:
+        section: dict[str, Any] = tomllib.load(handle).get("holdout_preregistration", {})
+    if not section:
+        return ()
+    base = replace(base or SetupParams(), **section.get("common", {}))
+    return tuple(replace(base, **item) for item in section["configs"])
+
+
+def require_preregistered(params: SetupParams, preregistered: tuple[SetupParams, ...]) -> None:
+    """Fail closed: the holdout may only run a pre-registered parameter set, exactly (R-V8)."""
+    allowed = {params_id(item) for item in preregistered}
+    if params_id(params) not in allowed:
+        raise PermissionError(
+            f"Parameter set {params_id(params)} is not pre-registered for the holdout; "
+            f"allowed: {sorted(allowed)}"
+        )
+
+
+def preregistration_record(config: Path, preregistered: tuple[SetupParams, ...]) -> dict[str, Any]:
+    return {
+        "kind": "holdout_preregistration",
+        "logged_at": datetime.now(UTC).isoformat(),
+        "config": {str(config): file_sha256(config)},
+        "code": code_version(Path.cwd()),
+        "configs": [
+            {"params_id": params_id(item), "params": item.describe()} for item in preregistered
+        ],
+        "rule": "The holdout may only evaluate these parameter sets, exactly.",
+    }

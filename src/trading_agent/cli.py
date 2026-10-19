@@ -120,6 +120,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="OWNER_APPROVAL",
         help="Owner's approval text; without it the holdout is never simulated",
     )
+    prereg = subparsers.add_parser(
+        "mentor-preregister", help="Log the pre-registered holdout configurations as a record"
+    )
+    prereg.add_argument("--config", type=Path, required=True)
+    prereg.add_argument(
+        "--experiment-log", type=Path, default=Path("artifacts/experiments/log.jsonl")
+    )
     return parser
 
 
@@ -210,6 +217,13 @@ def main() -> None:
             _log_ingested(logger, result, snapshot)
     elif args.command in ("mentor-load", "mentor-verify-htf", "mentor-detect", "mentor-backtest"):
         _run_mentor_data_command(args)
+    elif args.command == "mentor-preregister":
+        from trading_agent.backtest.comparison import append_experiment_log
+        from trading_agent.mentor.backtest.runs import load_preregistered, preregistration_record
+
+        record = preregistration_record(args.config, load_preregistered(args.config))
+        append_experiment_log(args.experiment_log, [record])
+        print(json.dumps(record, indent=2))
     elif args.command == "mentor-histdata":
         from trading_agent.mentor.data.histdata import convert_histdata
 
@@ -244,6 +258,7 @@ def main() -> None:
 
 
 def _run_mentor_data_command(args: argparse.Namespace) -> None:
+    _check_holdout_request(args)
     from trading_agent.mentor.data import SessionGrid, compare_with_reference, load_5m_csv, resample
     from trading_agent.mentor.data.summary import comparison_summary, load_summary
 
@@ -294,6 +309,25 @@ def _run_mentor_data_command(args: argparse.Namespace) -> None:
     print(json.dumps(comparison_summary(comparison), indent=2))
     if not comparison.all_within_tolerance:
         raise SystemExit(1)
+
+
+def _check_holdout_request(args: argparse.Namespace) -> None:
+    """Before any data is read: a holdout run must use pre-registered parameters only (R-V8)."""
+    if args.command != "mentor-backtest" or not args.include_holdout:
+        return
+    from trading_agent.mentor.backtest.runs import (
+        load_grid,
+        load_preregistered,
+        require_preregistered,
+    )
+    from trading_agent.mentor.data import SessionGrid
+    from trading_agent.mentor.strategy.params import SetupParams
+
+    base = SetupParams(grid=SessionGrid(anchor=args.grid_anchor, timezone=args.grid_timezone))
+    variants = load_grid(args.config, args.grid, base) if args.grid else (base,)
+    preregistered = load_preregistered(args.config, base)
+    for params in variants:
+        require_preregistered(params, preregistered)
 
 
 def _run_mentor_backtest(args: argparse.Namespace, bars: Any, grid: Any) -> None:

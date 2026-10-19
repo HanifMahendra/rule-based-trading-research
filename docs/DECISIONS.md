@@ -1,5 +1,19 @@
 # Architecture Decision Log
 
+## 2026-10-20 — Holdout pre-registration (before any in-sample performance number)
+
+**Context:** The owner approved the report plan with a fixed default configuration as the main
+result and asked to pre-register the holdout before any in-sample number is computed.
+
+**Decision (owner, R-V8):** the holdout will only evaluate `cancel_a = on`, `cancel_c = off`,
+`spread = 0.30`, other parameters at the spec v0.8 defaults, for `sweep_variant ∈ {ANY,
+TBS_only} × context_1h ∈ {on, off}` (params ids `d6b2f7e9eb7f`, `cd8e10ef5830`, `9be589245a3a`,
+`0cf33d60a374`). The configurations are in `configs/mentor/xauusd.toml`, the spec and the
+experiment log; the engine refuses any other parameter set for a holdout run before reading
+data, even with an approval text.
+
+**Consequences:** Tuning or grid results from the in-sample analysis cannot reach the holdout.
+
 ## 2026-10-20 — 2023 exclusion, rule c off, stage 5: engine (spec v0.8)
 
 **Context:** The owner approved the state machine, allowed the push of `018142c` (remote

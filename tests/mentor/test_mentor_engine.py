@@ -162,3 +162,35 @@ def test_market_cache_reuses_preparation(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_code_version_outside_git(tmp_path: Path) -> None:
     assert code_version(tmp_path)["commit"] == "unknown"
+
+
+def test_holdout_preregistration_is_exact() -> None:
+    from trading_agent.mentor.backtest.runs import load_preregistered, require_preregistered
+
+    registered = load_preregistered(CONFIG)
+    assert len(registered) == 4
+    assert {(p.sweep_variant, p.context_1h) for p in registered} == {
+        ("ANY", True), ("ANY", False), ("TBS_only", True), ("TBS_only", False),
+    }
+    assert all(p.cancel_a and p.cancel_c == "off" and p.spread == 0.30 for p in registered)
+    for params in registered:
+        require_preregistered(params, registered)
+    for other in (SetupParams(spread=0.2), SetupParams(min_rr=2.0), SetupParams(cancel_c="any")):
+        with pytest.raises(PermissionError, match="not pre-registered"):
+            require_preregistered(other, registered)
+
+
+def test_cli_refuses_a_holdout_run_of_an_unregistered_grid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from trading_agent.cli import main
+    from trading_agent.mentor.data import loader
+
+    monkeypatch.setattr(loader.pd, "read_csv", lambda *a, **k: pytest.fail("data was read"))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["sia", "mentor-backtest", str(tmp_path / "x.csv"), "--source-timezone", "UTC",
+         "--config", str(CONFIG), "--grid", "mandatory", "--include-holdout", "owner ok"],
+    )
+    with pytest.raises(PermissionError, match="not pre-registered"):
+        main()

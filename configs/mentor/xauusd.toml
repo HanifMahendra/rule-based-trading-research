@@ -42,3 +42,17 @@ timeout_n = [24, 48, 96]
 shift_timeout = [24, 36, 48]
 context_valid_h = [1, 2, 3]
 min_rr = [1.5, 2.0, 3.0]
+
+# Holdout pre-registration (owner, 2026-10-20), written before any in-sample performance number
+# was computed. The holdout may only run these four configurations with exactly these parameters
+# (all other parameters at their SetupParams defaults of spec v0.8). The engine refuses a holdout
+# run of any other parameter set, even with an approval text.
+[holdout_preregistration]
+registered_on = "2026-10-20"
+common = { cancel_a = true, cancel_c = "off", spread = 0.30 }
+configs = [
+  { sweep_variant = "ANY", context_1h = true },
+  { sweep_variant = "ANY", context_1h = false },
+  { sweep_variant = "TBS_only", context_1h = true },
+  { sweep_variant = "TBS_only", context_1h = false },
+]
