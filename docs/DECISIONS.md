@@ -1,5 +1,24 @@
 # Architecture Decision Log
 
+## 2026-10-22 — Documentation audit corrections (no behavior change)
+
+**Context:** A read-only audit of `docs/NEXT_SESSION.md` against the repository (tests, git
+state, trial log, a reproduction of the main run) confirmed its claims but found stale or
+conflicting statements elsewhere.
+
+**Changes (owner-approved, documentation only):**
+- `AGENTS.md` and `README.md` no longer say the rule-based backtester is not implemented.
+- `docs/PROJECT_STATE.md`: date, remote state (every commit up to `235f698` is on
+  `origin/main`), the postponed owner decision and the next milestone.
+- Spec section 11 had two sets of YQ-1/YQ-2 frequencies. Both come from the default run
+  `d6b2f7e9eb7f`: 84 of 2,976 and 114 of 584 (19.5%) count in-sample plus February–July 2023
+  (spec v0.7 scope); 81 of 2,888 and 113 of 573 (19.7%) count the in-sample range of v0.8, which
+  excludes it. The v0.8 numbers are kept, the old ones are explained.
+- The break-even question is now YQ-4 in the spec, the mentor notes and `NEXT_SESSION.md`.
+
+**Consequences:** None for code or results. Open, for the next step: `run_backtest` itself
+does not check the holdout pre-registration (only the CLI does).
+
 ## 2026-10-20 — Stage 6: in-sample report (holdout closed)
 
 **Context:** Owner-approved report plan: fixed main result for the four pre-registered

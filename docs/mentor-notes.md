@@ -77,17 +77,23 @@ With the 1H context the setup was rejected (no context candle).
 
 ### Open questions for Yakitori (asked by the owner on 2026-10-20)
 
-The backtester uses the owner's defaults until Yakitori answers (spec section 11, YQ-1 to YQ-3).
+The backtester uses the owner's defaults until Yakitori answers (spec section 11, YQ-1 to YQ-4;
+YQ-4 added 2026-10-22).
 
 1. Can the candle that sweeps the low also be the Shift candle? *Default: yes (2.8% of the
    setups that reach a shift, 2021-01 to 2025-02).*
 2. After the sweep, if a later wick goes even lower but no candle closes below the sweep low,
    where does the SL go: under that lower wick, or under the original sweep low? *Default:
-   under the lowest wick (19.5% of placed orders are affected).*
+   under the lowest wick (19.7% of placed orders are affected, 2021-01 to 2025-02 without
+   February–July 2023).*
 3. While the buy limit at the CISD waits, which "new bearish CISD" cancels it? Price coming back
    down to the CISD line almost always closes below the open of the latest small up-move first.
    If that already counts, most pullback entries are cancelled before they fill. *Default since
    2026-10-20 (owner): rule c is off; the strict reading is run as a comparison.*
+4. What kind of "Break" moves the SL to break-even? In the US30 example the BE came after two
+   "Break" levels, far above the structure rule the backtest uses now (the first 5M close above
+   the latest minor swing high after the fill). *Default: that structure rule; about 38% of the
+   trades leave at break-even.*
 
 ### Visual convention
 

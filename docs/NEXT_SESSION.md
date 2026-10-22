@@ -78,7 +78,7 @@ The backtest uses the defaults in brackets until Yakitori answers.
    coming back down to the CISD line almost always closes below the open of the latest small
    up-move first; if that already counts, most pullback entries are cancelled before they fill.
    *(Default: this cancellation is off; the strict reading is a comparison variant.)*
-4. **New (break-even)** What kind of "Break" moves the SL to break-even? In the US30 example the
+4. **YQ-4** What kind of "Break" moves the SL to break-even? In the US30 example the
    BE came after a break at a level far above the structure rule the backtest uses now (the
    first 5M close above the latest minor swing high after the fill). In the backtest about 38%
    of the trades leave at break-even.

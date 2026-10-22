@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-19 (Asia/Jakarta)
+Last updated: 2026-10-22 (Asia/Jakarta)
 
 ## Current phase
 
@@ -9,8 +9,9 @@ are done (spec v0.9, data, detectors, state machine, engine, in-sample report). 
 report (`reports/xauusd_in_sample_2026-10-20.md`) shows a negative expectancy after costs for all
 four pre-registered configurations, no advantage over random entry and no value from tuning. The
 holdout (from 2025-02-12) is closed and pre-registered (R-V8). Data: HistData.com XAUUSD M1 bid
-2021-01 to 2026-10-16. Owner checkpoint: review of the report. Remote `main` is at `1a8dd5f`;
-later commits are local.
+2021-01 to 2026-10-16. On 2026-10-20 the owner postponed the next step: no holdout run and no
+rule change until the owner decides (`docs/NEXT_SESSION.md`). Every commit up to `235f698` is
+on `origin/main`; later commits are local.
 
 > **Superseded by docs/decisions/001**: the paragraph below describes the state before the
 > pivot. The Step 8 design is no longer awaiting approval, and the five-instrument target no
@@ -154,10 +155,14 @@ Their wrappers retain RESEARCH_ONLY lineage, fixed schema and promotion denial. 
 
 ## Next planned milestone
 
-Run `sia mentor-load` on the owner's Dukascopy XAUUSD CSV and `sia mentor-verify-htf` on the
-owner's TradingView 4H OHLC values; then stage 3: detectors (swing, sweep TS/TBS, shift, CISD,
-liquidity, 4H bias, 1H context) with tests, after the owner answers SQ-5 to SQ-12.
-Pushing the prepared CI workflow needs the owner's permission.
+Owner plan of 2026-10-22: documentation cleanup, the holdout pre-registration check inside
+`run_backtest` itself, then 15 random detector samples with charts for the owner to check with
+Yakitori (decision b). The broker cost question (decision c) is postponed; the holdout stays
+closed. Pushing the prepared CI workflow needs the owner's permission.
+
+> **Superseded** (stages 2 and 3 are done): "Run `sia mentor-load` on the owner's Dukascopy
+> XAUUSD CSV and `sia mentor-verify-htf` on the owner's TradingView 4H OHLC values; then stage
+> 3: detectors with tests, after the owner answers SQ-5 to SQ-12."
 
 > **Superseded by docs/decisions/001**: "Owner review of `DESIGN_STEP8.md`. After approval, the
 > design's section 9 order applies: instrument specs, Binance pipeline, Dukascopy pipeline,
@@ -169,8 +174,8 @@ Pushing the prepared CI workflow needs the owner's permission.
 - Open in `docs/setup-spec.md`: SQ-22 (final edge-gate form, before any edge claim) and SQ-28
   (US30 source). Everything else is answered; the agent's technical decisions are listed for
   review in the spec's section 12 (PROVISIONAL).
-- Yakitori's answers to YQ-1 to YQ-3 (spec section 11; YQ-3 decides rule c, which in sample
-  cancels more orders than fill).
+- Yakitori's answers to YQ-1 to YQ-4 (spec section 11; YQ-3 decides rule c, which in sample
+  cancels more orders than fill; YQ-4 decides the break-even rule, about 38% of the trades).
 - Review of the in-sample report and the next step (holdout run of the four pre-registered
   configurations, or changes first; any change needs a new pre-registration).
 - Before any push: the owner reviews `git grep -i claude` and the full messages of every commit

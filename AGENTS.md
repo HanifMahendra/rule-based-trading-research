@@ -118,7 +118,8 @@ src/trading_agent/
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,
 timeframes and models are defined in `docs/decisions/001-pivot-to-rule-based-setup.md` and
 `docs/setup-spec.md` (XAUUSD then US30; 4H/1H/5M; rule-based, no ML in this phase). The
-rule-based backtester is not implemented yet.
+rule-based backtester is implemented for XAUUSD through the in-sample report (stages 1 to 6,
+`docs/PROJECT_STATE.md`); the holdout is closed and US30 is not started.
 
 ## Commands (Windows PowerShell)
 

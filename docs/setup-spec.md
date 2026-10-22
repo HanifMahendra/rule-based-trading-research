@@ -10,7 +10,8 @@
   R-DT9) and the price bounds of excluded slots (R-D1f), all PROVISIONAL. v0.5 recorded the owner's answers to SQ-5 to
   SQ-21, replaces Dukascopy with HistData.com (SQ-1), sets the XAUUSD tick size (SQ-27) and adds
   section 12, "Decisions for review". Earlier: v0.4 confirmed the 4H grid (SQ-2) and SQ-26; v0.3
-  SQ-24/SQ-25; v0.2 SQ-1 to SQ-4 and SQ-22.
+  SQ-24/SQ-25; v0.2 SQ-1 to SQ-4 and SQ-22. Documentation only, 2026-10-22: the YQ-1 and YQ-2
+  frequencies in section 11 use the in-sample scope of v0.8, and YQ-4 (break-even) is added.
 - Companion notes: `docs/mentor-notes.md` (the mentor's answers and real examples; screenshots
   in `docs/mentor-examples/`).
 - Decision record: `docs/decisions/001-pivot-to-rule-based-setup.md`
@@ -609,13 +610,22 @@ Open:
 Questions for Yakitori (asked by the owner; defaults apply until answered):
 
 - **YQ-1** Can the sweep candle itself also be the shift candle? Default: yes. Frequency in
-  sample: 84 of 2,976 setups that reached a shift (2.8%).
+  sample: 81 of 2,888 setups that reached a shift (2.8%).
 - **YQ-2** A lower wick after the sweep but before the order (no close below the sweep low):
   stop under that lower low, or under the original sweep low? Default: under the lowest low
-  (R-SM4). Frequency: 114 of 584 placed orders (19.5%); median extra risk 17%.
+  (R-SM4). Frequency: 113 of 573 placed orders (19.7%); median extra risk 17%.
 - **YQ-3** Which "new bearish CISD" cancels a pending buy limit? Any close below the open of the
   latest bullish run cancels most pullback entries (R-SM11). Default since 2026-10-20: rule c
   off; `any` runs as a comparison.
+- **YQ-4** What kind of "Break" moves the stop to break-even? In the US30 example of
+  2026-09-29 two "Break" levels came before "BE", at a level far above what the backtest uses
+  (R-SM9: the first 5M close above the latest minor swing high confirmed after the fill).
+  Default: R-SM9 (`breakeven = structure`). Frequency: 137 of the 360 trades of the main
+  configuration (38%) leave at break-even (`reports/xauusd_in_sample_2026-10-20.md`).
+
+The YQ-1 and YQ-2 frequencies above were first written with spec v0.7, when the in-sample range
+still included February–July 2023 (84 of 2,976 and 114 of 584, 19.5%); since v0.8 that range is
+excluded, and the numbers are those of the default run `d6b2f7e9eb7f`, in sample only.
 
 Recorded frequencies (in sample, default parameters, run of 2026-10-20): same-candle sweep and
 shift in 81 of 2,888 setups that reached a shift (2.8%); the stop widened before the order in

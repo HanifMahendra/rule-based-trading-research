@@ -9,7 +9,9 @@ implemented yet. The US-equity pipeline below is a frozen infrastructure regress
 
 > **Superseded by docs/decisions/001** (2026-10-19): the current direction is the owner's
 > mentor setup codified as rules (`docs/setup-spec.md`), backtested on XAUUSD and then US30 at
-> 4H/1H/5M, without ML in this phase. The rule-based backtester is not implemented yet.
+> 4H/1H/5M, without ML in this phase. The rule-based backtester is implemented for XAUUSD
+> through the in-sample report (`reports/xauusd_in_sample_2026-10-20.md`); the holdout is
+> closed and US30 is not started.
 
 The repository currently contains the verified quantitative foundation:
 
