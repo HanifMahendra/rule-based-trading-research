@@ -586,8 +586,13 @@ Fixed before any in-sample performance number was computed.
   around 18:00 WIB (11:00 UTC). Deferred until US30 data exists (SQ-23).
 - **R-Q4 (OWNER)** Validate the detectors on real data: check that they find patterns similar to
   the mentor's examples (`docs/mentor-notes.md`). Seeded in-sample samples with charts and a
-  review template for the mentor: `sia mentor-samples` (precision per sample; recall from the
-  setups the mentor marks over a whole range).
+  review template for the mentor: `sia mentor-samples` (precision per sample). Recall: `sia
+  mentor-recall-week` draws one complete in-sample week with a seed (every 5M slot the
+  calendar opens has a bar; weeks holding a sampled setup are skipped) and writes plain 5M
+  charts without detector marks; the mentor marks every setup there first, before seeing any
+  sample. A marked setup counts as detected when the full export of that week has a sweep of
+  the same side whose penetration candle opens within 15 minutes of the mentor's sweep time
+  (PROVISIONAL, fixed before any answer).
 
 ## 11. Open questions for the owner
 
@@ -685,6 +690,7 @@ Technical decisions taken by the implementing agent under the owner's working ru
 | R-P2, R-P4 | Trade-log fields and metric conventions (1R = initial risk, BE exits as own category) | Needed to make every number in the report reproducible |
 | R-V3a | Frozen holdout boundary, flag-guarded holdout runs, predeclared grid and selection rule | Prevents tuning on the holdout |
 | R-Q2 | Future-mutation and prefix-equivalence tests for every detector | Project rule for temporal code |
+| R-Q4 | Recall match: same side, penetration candle within ±15 min of the mentor's sweep time; recall week = Sunday to Saturday 00:00 UTC with every open 5M slot present | Broker clocks and candle choice differ by a few candles; fixed before the mentor answers so the rule cannot be tuned to the answers |
 | Data | Data quality June–October 2026: re-sent minutes split the 5M series into many segments (July 118, September 106, against 2–4 in other months), so bias-aligned sweeps per month fall (July 49, against about 90–260 in other months). These months are in the holdout; its sample is smaller and may be biased toward quieter days | Reported, not hidden; a cleaner source for this period or a later re-download would remove it |
 | Data | US holiday early closes and Good Friday are not in the metals calendar | They appear as unexpected gaps; affected 1H/4H candles are incomplete and give no signal; the calendar is unchanged |
 

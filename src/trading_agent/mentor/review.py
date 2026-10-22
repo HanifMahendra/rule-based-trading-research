@@ -4,23 +4,36 @@ Samples come only from the in-sample period: the requested range may not reach t
 setups in excluded or problem ranges are dropped, and the bars used for the charts are cut at
 the holdout start before they are validated. The same seed, range and filters always give the
 same rows. Charts are plain SVG (no plotting dependency); owner-facing text is Indonesian.
+
+Recall is measured on one complete in-sample week, drawn with a seed: the mentor marks every
+setup on plain charts (no detector marks) before seeing any sample, and each marked setup is
+then matched with the full detector export of that week.
 """
 
 from __future__ import annotations
 
 import html
 import json
-from collections.abc import Callable
+import random
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
+from trading_agent.market_data.calendars import MarketCalendar
+from trading_agent.mentor.data.sessions import open_mask
 from trading_agent.mentor.periods import EvaluationPeriods
 
 WIB = "Asia/Jakarta"
 BAR = pd.Timedelta(minutes=5)
+WEEK = pd.Timedelta(days=6)  # Sunday 00:00 to Saturday 00:00 UTC: one trading week of metals
+# Predeclared recall matching rule (PROVISIONAL, 2026-10-22): a setup the mentor marks counts as
+# detected when the export has a sweep of the same side whose penetration candle opens within
+# this distance of the mentor's sweep time.
+MATCH_TOLERANCE = pd.Timedelta(minutes=15)
+DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 
 
 @dataclass(frozen=True)
@@ -110,6 +123,24 @@ def _wib(value: pd.Timestamp | None) -> str:
     return "-" if value is None else value.tz_convert(WIB).strftime("%Y-%m-%d %H:%M")
 
 
+def _candles(
+    window: pd.DataFrame, lo: int, x: Callable[[int], float], y: Callable[[float], float],
+    cw: float,
+) -> list[str]:
+    out = []
+    for i, (o, h, low, c) in enumerate(
+        window[["open", "high", "low", "close"]].itertuples(index=False), start=lo
+    ):
+        color = "#16a34a" if c >= o else "#dc2626"
+        out.append(f'<line x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{y(h):.1f}" y2="{y(low):.1f}" '
+                   f'stroke="{color}"/>')
+        body_top, body_bottom = y(max(o, c)), y(min(o, c))
+        out.append(f'<rect x="{x(i) - cw * 0.35:.1f}" y="{body_top:.1f}" '
+                   f'width="{cw * 0.7:.1f}" height="{max(body_bottom - body_top, 0.8):.1f}" '
+                   f'fill="{color}"/>')
+    return out
+
+
 def render_chart(row: pd.Series, bars: pd.DataFrame) -> str:
     """SVG of the 5M candles around one detection (bars: UTC ``timestamp``, OHLC)."""
     stamps = pd.DatetimeIndex(bars["timestamp"])
@@ -157,16 +188,7 @@ def render_chart(row: pd.Series, bars: pd.DataFrame) -> str:
         if i is not None and lo <= i <= hi:
             out.append(f'<rect x="{x(i) - cw / 2:.1f}" y="{top}" width="{cw:.1f}" '
                        f'height="{height - top - bottom}" fill="{color}" opacity="0.7"/>')
-    for i, (o, h, low, c) in enumerate(
-        window[["open", "high", "low", "close"]].itertuples(index=False), start=lo
-    ):
-        color = "#16a34a" if c >= o else "#dc2626"
-        out.append(f'<line x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{y(h):.1f}" y2="{y(low):.1f}" '
-                   f'stroke="{color}"/>')
-        body_top, body_bottom = y(max(o, c)), y(min(o, c))
-        out.append(f'<rect x="{x(i) - cw * 0.35:.1f}" y="{body_top:.1f}" '
-                   f'width="{cw * 0.7:.1f}" height="{max(body_bottom - body_top, 0.8):.1f}" '
-                   f'fill="{color}"/>')
+    out += _candles(window, lo, x, y, cw)
     for i in range(lo, hi + 1, max(1, len(window) // 8)):
         label = stamps[i].tz_convert(WIB).strftime("%m-%d %H:%M")
         out.append(f'<text x="{x(i):.1f}" y="{height - bottom + 18}" text-anchor="middle" '
@@ -226,7 +248,27 @@ def _describe(selection: Selection) -> str:
     )
 
 
-def review_page(selection: Selection, charts: list[str], source: str) -> str:
+def _week_label(week: RecallWeek) -> str:
+    monday = (week.start + pd.Timedelta(days=1)).tz_convert(WIB)
+    friday = (week.start + pd.Timedelta(days=5)).tz_convert(WIB)
+    return f"pekan trading Senin {monday:%Y-%m-%d} sampai Jumat {friday:%Y-%m-%d} (WIB)"
+
+
+def _recall_first(recall: RecallWeek | None) -> str:
+    where = (
+        f"minggu recall ({_week_label(recall)}, folder dari `sia mentor-recall-week`)"
+        if recall is not None
+        else "minggu recall dari `sia mentor-recall-week`"
+    )
+    return (
+        f"mentor mengerjakan {where} lebih dulu, dari chart polos tanpa penanda detektor, "
+        f"sebelum melihat sampel mana pun, termasuk halaman ini."
+    )
+
+
+def review_page(
+    selection: Selection, charts: list[str], source: str, recall: RecallWeek | None = None
+) -> str:
     cards = "".join(
         f'<section><h2>Sampel {row["sample"]}</h2>{svg}<p class="q">Untuk Yakitori: apakah '
         f'{row["sweep_type"]} ini sah? Apakah Shift dan CISD ditandai di candle yang benar? '
@@ -238,16 +280,18 @@ def review_page(selection: Selection, charts: list[str], source: str) -> str:
 <title>Sampel Deteksi XAUUSD</title>
 <style>body{{font-family:Arial,sans-serif;max-width:1150px;margin:0 auto;padding:16px;
 background:#fff;color:#111}} svg{{width:100%;height:auto;border:1px solid #ddd}}
-section{{margin:28px 0}} .q{{color:#444}}</style></head><body>
+section{{margin:28px 0}} .q{{color:#444}} .first{{border:2px solid #b45309;padding:8px 12px}}
+</style></head><body>
 <h1>{len(selection.rows)} sampel deteksi, XAUUSD 5M (in-sample)</h1>
+<p class="first"><b>Urutan:</b> {html.escape(_recall_first(recall))}</p>
 <p>Sumber: <code>{html.escape(source)}</code>; {html.escape(_describe(selection))}. Data HistData
 bid; harga di broker Yakitori bisa berbeda sekitar 0,5 sampai 1,0. Untuk short, SSL/BSL dan
 arah dibalik.</p>
 {cards}</body></html>"""
 
 
-def review_template(selection: Selection) -> str:
-    """Markdown form for the mentor's verdict per sample and the setups the detector missed."""
+def review_template(selection: Selection, recall: RecallWeek | None = None) -> str:
+    """Markdown form for the mentor's verdict per sample; recall has its own week and form."""
     lines = [
         "# Review mentor: sampel deteksi XAUUSD 5M",
         "",
@@ -271,23 +315,13 @@ def review_template(selection: Selection) -> str:
         )
     lines += [
         "",
-        "## 2. Setup yang ditunjuk mentor sendiri (recall)",
+        "## 2. Recall (setup yang ditunjuk mentor sendiri)",
         "",
-        "Untuk mengukur recall, mentor memeriksa satu rentang waktu penuh dan menunjuk semua "
-        "setup yang menurutnya ada. Rentang itu harus sebelum 2025-02-12 (holdout tertutup).",
+        "Recall diukur terpisah, di `recall_template.md` pada folder minggu recall. Urutan: "
+        + _recall_first(recall),
         "",
-        "Rentang yang diperiksa (WIB): dari ______ sampai ______",
-        "",
-        "| # | Tanggal (WIB) | Jam sweep (WIB) | Arah (long/short) | Level SSL/BSL kira-kira "
-        "| TS/TBS | Jam Shift | Level CISD | Catatan |",
-        "|---:|---|---|---|---|---|---|---|---|",
-        "| 1 |  |  |  |  |  |  |  |  |",
-        "| 2 |  |  |  |  |  |  |  |  |",
-        "| 3 |  |  |  |  |  |  |  |  |",
-        "",
-        "Setiap setup di bagian 2 dicocokkan dengan ekspor detektor penuh untuk rentang yang "
-        "sama (bukan hanya dengan sampel ini); yang tidak ada di ekspor dihitung tidak "
-        "terdeteksi.",
+        "Bagian 1 di atas baru diisi setelah formulir recall selesai, dan formulir recall tidak "
+        "diubah lagi setelah itu.",
         "",
     ]
     return "\n".join(lines)
@@ -300,6 +334,7 @@ def write_review_set(
     identity: dict[str, Any],
     source: str,
     render: Callable[[pd.Series, pd.DataFrame], str] = render_chart,
+    recall: RecallWeek | None = None,
 ) -> Path:
     """Write charts, page, template, rows and metadata into a new directory."""
     output_dir.mkdir(parents=True, exist_ok=False)
@@ -310,9 +345,11 @@ def write_review_set(
         charts.append(svg)
     selection.rows.to_csv(output_dir / "samples.csv", index=False)
     (output_dir / "index.html").write_text(
-        review_page(selection, charts, source), encoding="utf-8"
+        review_page(selection, charts, source, recall), encoding="utf-8"
     )
-    (output_dir / "review_template.md").write_text(review_template(selection), encoding="utf-8")
+    (output_dir / "review_template.md").write_text(
+        review_template(selection, recall), encoding="utf-8"
+    )
     meta = {
         **identity,
         "seed": selection.seed,
@@ -322,6 +359,204 @@ def write_review_set(
         "filters": asdict(selection.filters),
         "pool": selection.pool,
         "source_rows": [int(v) for v in selection.rows["source_row"]],
+        "recall_week": None if recall is None else recall.describe(),
     }
     (output_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return output_dir
+
+
+@dataclass(frozen=True)
+class RecallWeek:
+    """One trading week, ``[start, end)`` from Sunday 00:00 to Saturday 00:00 UTC."""
+
+    start: pd.Timestamp
+    end: pd.Timestamp
+    seed: int
+    candidates: int
+
+    def describe(self) -> dict[str, Any]:
+        return {"start": self.start.isoformat(), "end": self.end.isoformat(),
+                "seed": self.seed, "candidates": self.candidates}
+
+
+def _in_sample_week(periods: EvaluationPeriods, start: pd.Timestamp, end: pd.Timestamp) -> bool:
+    if periods.classify(start) != "in_sample" or periods.classify(end - BAR) != "in_sample":
+        return False
+    return not any(r.start < end and start < r.end for r in periods.excluded)
+
+
+def complete_weeks(
+    bars: pd.DataFrame,
+    calendar: MarketCalendar,
+    periods: EvaluationPeriods,
+    *,
+    start: pd.Timestamp,
+    end: pd.Timestamp,
+    avoid: Iterable[pd.Timestamp] = (),
+) -> list[pd.Timestamp]:
+    """Starts of the in-sample weeks inside ``[start, end)`` where every 5M slot the calendar
+    opens has a bar, and that contain none of the ``avoid`` instants (sampled setups)."""
+    if end > periods.holdout_start:
+        raise PermissionError(f"Recall range ends {end} after the holdout start")
+    stamps = pd.DatetimeIndex(bars["timestamp"])
+    avoided = pd.DatetimeIndex(list(avoid)).tz_convert("UTC") if avoid else None
+    week = start.normalize() + pd.Timedelta(days=(6 - start.weekday()) % 7)
+    weeks = []
+    while week + WEEK <= end:
+        stop = week + WEEK
+        clash = avoided is not None and bool(((avoided >= week) & (avoided < stop)).any())
+        if _in_sample_week(periods, week, stop) and not clash:
+            slots = pd.date_range(week, stop, freq=BAR, inclusive="left")
+            expected = slots[open_mask(calendar, slots)]
+            present = stamps[(stamps >= week) & (stamps < stop)]
+            if len(expected) and len(present) == len(expected) and expected.isin(present).all():
+                weeks.append(week)
+        week += pd.Timedelta(days=7)
+    return weeks
+
+
+def pick_recall_week(weeks: list[pd.Timestamp], seed: int) -> RecallWeek:
+    if not weeks:
+        raise ValueError("No complete in-sample week in the range")
+    start = random.Random(seed).choice(sorted(weeks))
+    return RecallWeek(start, start + WEEK, seed, len(weeks))
+
+
+def render_plain(window: pd.DataFrame, title: str) -> str:
+    """Candles only: no level, sweep, Shift or CISD marks."""
+    stamps = pd.DatetimeIndex(window["timestamp"])
+    pmin, pmax = float(window["low"].min()), float(window["high"].max())
+    pad = (pmax - pmin) * 0.04 or 1.0
+    pmin, pmax = pmin - pad, pmax + pad
+    width, height, left, right, top, bottom = 1100, 500, 20, 80, 40, 40
+    cw = (width - left - right) / len(window)
+
+    def x(i: int) -> float:
+        return left + (i + 0.5) * cw
+
+    def y(p: float) -> float:
+        return float(top + (pmax - p) / (pmax - pmin) * (height - top - bottom))
+
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'font-family="Arial, sans-serif" font-size="12">',
+        f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
+    ]
+    for k in range(9):
+        p = pmin + k * (pmax - pmin) / 8
+        out.append(f'<line x1="{left}" x2="{width - right}" y1="{y(p):.1f}" y2="{y(p):.1f}" '
+                   f'stroke="#eee"/>')
+        out.append(f'<text x="{width - right + 4}" y="{y(p) + 4:.1f}" fill="#999">{p:.2f}</text>')
+    for i, stamp in enumerate(stamps.tz_convert(WIB)):
+        if stamp.minute == 0:
+            out.append(f'<line x1="{x(i) - cw / 2:.1f}" x2="{x(i) - cw / 2:.1f}" y1="{top}" '
+                       f'y2="{height - bottom}" stroke="#f1f1f1"/>')
+            out.append(f'<text x="{x(i):.1f}" y="{height - bottom + 16}" text-anchor="middle" '
+                       f'fill="#666">{stamp:%H:%M}</text>')
+    out += _candles(window, 0, x, y, cw)
+    out.append(f'<text x="{left}" y="24" font-size="14" font-weight="bold">'
+               f'{html.escape(title)}</text>')
+    out.append("</svg>")
+    return "\n".join(out)
+
+
+def recall_charts(bars: pd.DataFrame, week: RecallWeek) -> list[tuple[str, str]]:
+    """(label, SVG) per WIB half day of the week; gaps between candles are compressed."""
+    stamps = pd.DatetimeIndex(bars["timestamp"])
+    window = bars[(stamps >= week.start) & (stamps < week.end)].reset_index(drop=True)
+    local = pd.DatetimeIndex(window["timestamp"]).tz_convert(WIB)
+    keys = pd.Series([f"{t:%Y-%m-%d} {'00-12' if t.hour < 12 else '12-24'}" for t in local])
+    charts = []
+    for key in keys.drop_duplicates():
+        part = window[(keys == key).to_numpy()].reset_index(drop=True)
+        day = DAYS[pd.Timestamp(key[:10]).weekday()]
+        label = f"{day} {key[:10]}, {key[11:13]}:00-{key[14:16]}:00 WIB"
+        charts.append((label, render_plain(part, f"XAUUSD 5M (HistData bid), {label}")))
+    return charts
+
+
+def recall_template(week: RecallWeek) -> str:
+    rows = [f"| {i} |  |  |  |  |  |  |  |  |  |" for i in range(1, 16)]
+    minutes = int(MATCH_TOLERANCE.total_seconds() // 60)
+    return "\n".join([
+        "# Recall mentor: setup yang ditunjuk sendiri, XAUUSD",
+        "",
+        f"Minggu: {_week_label(week)}; UTC {week.start:%Y-%m-%d %H:%M} sampai "
+        f"{week.end:%Y-%m-%d %H:%M}. Dipilih acak dengan seed {week.seed} dari "
+        f"{week.candidates} minggu in-sample dengan bar 5M lengkap.",
+        "",
+        "Diisi oleh: ______  Tanggal: ______",
+        "",
+        "## Instruksi (baca sebelum mulai)",
+        "",
+        "1. Kerjakan formulir ini **pertama**, sebelum melihat sampel deteksi mana pun "
+        "(halaman sampel, `samples.csv` atau ekspor detektor).",
+        "2. Pakai chart polos di `index.html` folder ini: hanya candle 5M, **tanpa penanda "
+        "detektor** (tidak ada level, sweep, Shift atau CISD yang ditandai). Platform sendiri "
+        "untuk minggu yang sama boleh dipakai, termasuk 4H dan 1H, asal tanpa alat buatan "
+        "project ini.",
+        "3. Tandai **semua** setup long dan short dalam minggu ini yang sah menurut aturan "
+        "mentor (bias 4H, konteks 1H, sweep TS/TBS, Shift, CISD), juga yang tidak akan diambil.",
+        "4. Harga broker mentor bisa berbeda sekitar 0,5 sampai 1,0 dari HistData; yang "
+        "penting jamnya.",
+        "5. Setelah selesai, formulir ini tidak diubah lagi, juga setelah melihat sampel.",
+        "",
+        "## Setup yang ditemukan mentor",
+        "",
+        "| # | Tanggal (WIB) | Jam candle sweep (WIB) | Arah (long/short) | Level SSL/BSL "
+        "| TS/TBS | Jam Shift | Level CISD | Akan entry? (ya/tidak) | Catatan |",
+        "|---:|---|---|---|---|---|---|---|---|---|",
+        *rows,
+        "",
+        "## Cara pencocokan (ditetapkan sebelum ada jawaban)",
+        "",
+        "Setup mentor dihitung **terdeteksi** jika ekspor detektor penuh untuk minggu ini memuat "
+        f"sweep dengan arah yang sama dan candle penetrasinya dibuka dalam ±{minutes} menit dari "
+        "jam sweep mentor. Recall = setup terdeteksi / semua setup mentor.",
+        "",
+    ])
+
+
+def recall_page(week: RecallWeek, charts: list[tuple[str, str]]) -> str:
+    cards = "".join(
+        f"<section><h2>{html.escape(label)}</h2>{svg}</section>" for label, svg in charts
+    )
+    return f"""<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minggu Recall XAUUSD</title>
+<style>body{{font-family:Arial,sans-serif;max-width:1150px;margin:0 auto;padding:16px;
+background:#fff;color:#111}} svg{{width:100%;height:auto;border:1px solid #ddd}}
+section{{margin:24px 0}}</style></head><body>
+<h1>Minggu recall: {html.escape(_week_label(week))}</h1>
+<p>Chart polos 5M per setengah hari (WIB), <b>tanpa penanda detektor</b>. Isi
+<code>recall_template.md</code> dari chart ini sebelum melihat sampel deteksi mana pun. Jeda
+antar-candle dirapatkan; garis vertikal tipis = awal tiap jam.</p>
+{cards}</body></html>"""
+
+
+def write_recall_week(
+    week: RecallWeek, bars: pd.DataFrame, output_dir: Path, identity: dict[str, Any]
+) -> Path:
+    """Plain charts, page, recall form and metadata of the week into a new directory."""
+    output_dir.mkdir(parents=True, exist_ok=False)
+    charts = recall_charts(bars, week)
+    for number, (_, svg) in enumerate(charts, start=1):
+        (output_dir / f"chart_{number:02d}.svg").write_text(svg, encoding="utf-8")
+    (output_dir / "index.html").write_text(recall_page(week, charts), encoding="utf-8")
+    (output_dir / "recall_template.md").write_text(recall_template(week), encoding="utf-8")
+    stamps = pd.DatetimeIndex(bars["timestamp"])
+    meta = {
+        **identity,
+        **week.describe(),
+        "bars": int(((stamps >= week.start) & (stamps < week.end)).sum()),
+        "charts": [label for label, _ in charts],
+        "match_tolerance_minutes": int(MATCH_TOLERANCE.total_seconds() // 60),
+    }
+    (output_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return output_dir
+
+
+def load_recall_week(directory: Path) -> RecallWeek:
+    meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
+    return RecallWeek(pd.Timestamp(meta["start"]), pd.Timestamp(meta["end"]),
+                      int(meta["seed"]), int(meta["candidates"]))

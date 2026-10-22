@@ -150,7 +150,20 @@ def build_parser() -> argparse.ArgumentParser:
     samples.add_argument("--context-1h", action=argparse.BooleanOptionalAction, default=None)
     samples.add_argument("--reached-cisd", action="store_true",
                          help="Only sweeps whose shift was found and CISD confirmed")
+    samples.add_argument("--recall-week", type=Path,
+                         help="Directory from mentor-recall-week, named in the template")
     samples.add_argument("--output-dir", type=Path, required=True, help="New directory")
+    recall = subparsers.add_parser(
+        "mentor-recall-week", help="Seeded complete in-sample week as plain charts for recall"
+    )
+    _add_mentor_data_arguments(recall)
+    recall.add_argument("--config", type=Path, required=True, help="Periods (holdout start)")
+    recall.add_argument("--seed", type=int, required=True)
+    recall.add_argument("--start", type=pd.Timestamp, required=True, help="UTC, inclusive")
+    recall.add_argument("--end", type=pd.Timestamp, required=True, help="UTC, exclusive")
+    recall.add_argument("--avoid", type=Path, nargs="*", default=[],
+                        help="samples.csv files whose weeks are skipped")
+    recall.add_argument("--output-dir", type=Path, required=True, help="New directory")
     prereg = subparsers.add_parser(
         "mentor-preregister", help="Log the pre-registered holdout configurations as a record"
     )
@@ -252,6 +265,8 @@ def main() -> None:
         _run_mentor_data_command(args)
     elif args.command == "mentor-samples":
         _run_mentor_samples(args)
+    elif args.command == "mentor-recall-week":
+        _run_mentor_recall_week(args)
     elif args.command == "mentor-preregister":
         from trading_agent.backtest.comparison import append_experiment_log
         from trading_agent.mentor.backtest.runs import preregistration_record
@@ -354,15 +369,58 @@ def _utc_timestamp(value: pd.Timestamp) -> pd.Timestamp:
     return value.tz_localize("UTC") if value.tzinfo is None else value.tz_convert("UTC")
 
 
+def _pre_holdout_bars(args: argparse.Namespace, periods: Any) -> pd.DataFrame:
+    """Validated 5M bars before the holdout; holdout rows are dropped before validation."""
+    from trading_agent.mentor.data.loader import validate_5m_frame
+    from trading_agent.mentor.review import pre_holdout, pre_holdout_raw
+
+    raw = pre_holdout_raw(pd.read_csv(args.path, dtype=str, keep_default_na=False), periods)
+    validated = validate_5m_frame(
+        raw,
+        source_timezone=args.source_timezone,
+        calendar=calendar_by_name(args.calendar),
+        timestamp_format=args.timestamp_format,
+        source=str(args.path),
+    )
+    return pre_holdout(validated.frame, periods)
+
+
+def _run_mentor_recall_week(args: argparse.Namespace) -> None:
+    """One complete in-sample week, drawn with a seed, as plain charts and a recall form."""
+    from trading_agent.mentor.backtest.runs import file_sha256
+    from trading_agent.mentor.periods import load_periods
+    from trading_agent.mentor.review import complete_weeks, pick_recall_week, write_recall_week
+
+    periods = load_periods(args.config)
+    start, end = _utc_timestamp(args.start), _utc_timestamp(args.end)
+    if end > periods.holdout_start:
+        raise PermissionError(f"Recall range ends {end} after the holdout start")
+    avoid = [
+        pd.Timestamp(t).tz_convert("UTC")
+        for path in args.avoid
+        for t in pd.read_csv(path)["penetration_utc"]
+    ]
+    bars = _pre_holdout_bars(args, periods)
+    weeks = complete_weeks(bars, calendar_by_name(args.calendar), periods, start=start, end=end,
+                           avoid=avoid)
+    week = pick_recall_week(weeks, args.seed)
+    identity = {
+        "bars": {str(args.path): file_sha256(args.path)},
+        "config": {str(args.config): file_sha256(args.config)},
+        "avoided": {str(path): file_sha256(path) for path in args.avoid},
+        "range": {"start": start.isoformat(), "end": end.isoformat()},
+    }
+    directory = write_recall_week(week, bars, args.output_dir, identity)
+    print(json.dumps({"output": str(directory), **week.describe()}, indent=2))
+
+
 def _run_mentor_samples(args: argparse.Namespace) -> None:
     """Samples for the mentor: in sample only; bars are cut at the holdout before loading."""
     from trading_agent.mentor.backtest.runs import file_sha256
-    from trading_agent.mentor.data.loader import validate_5m_frame
     from trading_agent.mentor.periods import load_periods
     from trading_agent.mentor.review import (
         SampleFilter,
-        pre_holdout,
-        pre_holdout_raw,
+        load_recall_week,
         select_samples,
         write_review_set,
     )
@@ -378,21 +436,15 @@ def _run_mentor_samples(args: argparse.Namespace) -> None:
         filters=SampleFilter(args.side, args.sweep_type, args.aligned, args.context_1h,
                              args.reached_cisd),
     )
-    raw = pre_holdout_raw(pd.read_csv(args.path, dtype=str, keep_default_na=False), periods)
-    validated = validate_5m_frame(
-        raw,
-        source_timezone=args.source_timezone,
-        calendar=calendar_by_name(args.calendar),
-        timestamp_format=args.timestamp_format,
-        source=str(args.path),
-    )
-    bars = pre_holdout(validated.frame, periods)
+    recall = load_recall_week(args.recall_week) if args.recall_week else None
+    bars = _pre_holdout_bars(args, periods)
     identity = {
         "detections": {str(args.detections): file_sha256(args.detections)},
         "bars": {str(args.path): file_sha256(args.path)},
         "config": {str(args.config): file_sha256(args.config)},
     }
-    directory = write_review_set(selection, bars, args.output_dir, identity, str(args.detections))
+    directory = write_review_set(selection, bars, args.output_dir, identity,
+                                 str(args.detections), recall=recall)
     print(json.dumps({"output": str(directory), "samples": len(selection.rows),
                       "pool": selection.pool, "seed": selection.seed}, indent=2))
 

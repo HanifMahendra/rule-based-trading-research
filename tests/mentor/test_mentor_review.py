@@ -171,3 +171,88 @@ def test_cli_refuses_a_range_into_the_holdout(tmp_path: Path,
     with pytest.raises(PermissionError, match="holdout"):
         main()
     assert not (tmp_path / "x").exists()
+
+
+RECALL_PERIODS = EvaluationPeriods(
+    evaluation_start=pd.Timestamp("2024-01-01", tz=UTC),
+    evaluation_end=pd.Timestamp("2024-03-01", tz=UTC),
+    holdout_fraction=0.25,
+    holdout_start=pd.Timestamp("2024-02-15", tz=UTC),
+    problem_start=pd.Timestamp("2024-03-01", tz=UTC),
+    frozen_on=date(2024, 1, 1),
+)
+RECALL_CONFIG = """[periods]
+evaluation_start = "2024-01-01T00:00:00Z"
+evaluation_end = "2024-03-01T00:00:00Z"
+holdout_fraction = 0.25
+holdout_start = "2024-02-15T00:00:00Z"
+problem_start = "2024-03-01T00:00:00Z"
+frozen_on = "2024-01-01"
+"""
+
+
+def _recall_bars() -> pd.DataFrame:
+    bars = open_session_bars("2024-01-01", "2024-02-15")
+    missing = pd.Timestamp("2024-01-16 10:00", tz=UTC)  # week of 2024-01-14 is incomplete
+    return bars[bars["timestamp"] != missing].reset_index(drop=True)
+
+
+def test_complete_weeks_and_seeded_pick() -> None:
+    from trading_agent.market_data.calendars import metals_calendar
+    from trading_agent.mentor.review import complete_weeks, pick_recall_week
+
+    start, end = pd.Timestamp("2024-01-01", tz=UTC), RECALL_PERIODS.holdout_start
+    sampled = [pd.Timestamp("2024-01-23 08:00", tz=UTC)]  # week of 2024-01-21
+    weeks = complete_weeks(_recall_bars(), metals_calendar(), RECALL_PERIODS, start=start,
+                           end=end, avoid=sampled)
+    assert [w.strftime("%Y-%m-%d") for w in weeks] == ["2024-01-07", "2024-01-28", "2024-02-04"]
+    first, again = pick_recall_week(weeks, 3), pick_recall_week(weeks, 3)
+    assert first == again and first.candidates == 3 and first.start in weeks
+    assert first.end - first.start == pd.Timedelta(days=6)
+    with pytest.raises(PermissionError, match="holdout"):
+        complete_weeks(_recall_bars(), metals_calendar(), RECALL_PERIODS, start=start,
+                       end=end + pd.Timedelta(days=1))
+
+
+def test_recall_week_files_have_no_detector_marks(tmp_path: Path) -> None:
+    from trading_agent.mentor.review import RecallWeek, write_recall_week
+
+    week = RecallWeek(pd.Timestamp("2024-01-07", tz=UTC), pd.Timestamp("2024-01-13", tz=UTC),
+                      9, 3)
+    out = write_recall_week(week, _recall_bars(), tmp_path / "recall", {"id": "x"})
+    charts = sorted(out.glob("chart_*.svg"))
+    assert len(charts) >= 10  # half days from Monday to Saturday morning (WIB)
+    for chart in charts:
+        text = chart.read_text(encoding="utf-8")
+        assert not any(mark in text for mark in ("SSL", "BSL", "Shift", "CISD", "sweep"))
+    template = (out / "recall_template.md").read_text(encoding="utf-8")
+    assert "Senin 2024-01-08" in template and "seed 9" in template and "±15 menit" in template
+    assert "tanpa penanda" in template and "sebelum melihat sampel" in template
+    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    assert meta["seed"] == 9 and meta["bars"] > 0 and meta["match_tolerance_minutes"] == 15
+    selection = select_samples(detections(), PERIODS, seed=5, n=2, start=START, end=END)
+    assert "Senin 2024-01-08" in review_template(selection, week)
+
+
+def test_cli_recall_week_is_reproducible(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                         capsys: pytest.CaptureFixture[str]) -> None:
+    bars = write_csv(_recall_bars(), tmp_path / "bars.csv")
+    config = tmp_path / "periods.toml"
+    config.write_text(RECALL_CONFIG, encoding="utf-8")
+    avoid = tmp_path / "samples.csv"
+    pd.DataFrame({"penetration_utc": ["2024-01-23T08:00:00+00:00"]}).to_csv(avoid, index=False)
+
+    def run(name: str, end: str = "2024-02-15") -> dict[str, object]:
+        monkeypatch.setattr("sys.argv", [
+            "sia", "mentor-recall-week", str(bars), "--source-timezone", "UTC",
+            "--config", str(config), "--seed", "4", "--start", "2024-01-01", "--end", end,
+            "--avoid", str(avoid), "--output-dir", str(tmp_path / name),
+        ])
+        main()
+        return json.loads(capsys.readouterr().out)  # type: ignore[no-any-return]
+
+    first, second = run("a"), run("b")
+    assert first["start"] == second["start"] and first["candidates"] == 3
+    with pytest.raises(PermissionError, match="holdout"):
+        run("c", end="2024-02-16")
+    assert not (tmp_path / "c").exists()

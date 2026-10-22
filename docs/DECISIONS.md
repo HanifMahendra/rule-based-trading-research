@@ -1,5 +1,25 @@
 # Architecture Decision Log
 
+## 2026-10-22 — Recall week for the mentor (`sia mentor-recall-week`)
+
+**Context:** The owner asked that recall be measured on one specific in-sample week, drawn with
+a recorded seed from the weeks with complete bars, and that the mentor mark setups on plain
+charts without detector marks before seeing any sample.
+
+**Decision (owner request; details PROVISIONAL):** a week runs from Sunday 00:00 to Saturday
+00:00 UTC and is complete when every 5M slot the metals calendar opens has a bar. Candidates lie
+fully in sample, outside excluded ranges, and hold none of the sampled setups (`--avoid`). The
+week is drawn with `random.Random(seed).choice` over the sorted candidates. Charts are plain 5M
+candles per WIB half day. Matching rule, fixed before any answer: same side, penetration candle
+opening within ±15 minutes of the mentor's sweep time; recall = detected / all marked setups.
+Sample sets name the week and tell the mentor to finish it first (`--recall-week`).
+
+**Result:** seed 20261024 over 2021-02-01 to 2025-02-11 (January 2021 left out as detector
+warm-up): 127 candidate weeks; chosen 2022-11-07 to 2022-11-11 (WIB), 1,380 bars, 11 charts
+(`artifacts/mentor/samples/recall_week_seed20261024/`, local). Both sample sets were rebuilt with
+the same seeds and the week named; their rows are unchanged. The v1-versus-current comparison
+moved into `random_seed20261022/`; the earlier scratch folder `2026-10-22/` was removed.
+
 ## 2026-10-22 — Open question YQ-5: CISD confirmed before the Shift
 
 **Context:** In the bias-aligned sample (seed 20261023) four of ten setups had the CISD close
