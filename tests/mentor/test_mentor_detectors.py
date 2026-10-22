@@ -352,7 +352,7 @@ def test_bias_neutral_then_bullish_then_bearish() -> None:
     ]
     closes = candles.close_time
     assert bias_at(candles, changes, closes[4]) is Bias.NEUTRAL
-    assert bias_at(candles, changes, closes[5] - pd.Timedelta(minutes=5)) is Bias.NEUTRAL
+    assert bias_at(candles, changes, closes[5] - pd.Timedelta(5, unit="min")) is Bias.NEUTRAL
     assert bias_at(candles, changes, closes[5]) is Bias.BULLISH
     assert bias_at(candles, changes, closes[6]) is Bias.BEARISH
 

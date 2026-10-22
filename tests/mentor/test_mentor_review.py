@@ -53,17 +53,17 @@ def detections() -> pd.DataFrame:
             "side": "long" if i % 2 == 0 else "short",
             "sweep_type": "TBS" if i % 4 else "TS",
             "level": 2000.0,
-            "level_anchor_utc": (pen - pd.Timedelta(hours=2)).isoformat(),
+            "level_anchor_utc": (pen - pd.Timedelta(2, unit="h")).isoformat(),
             "penetration_utc": pen.isoformat(),
-            "sweep_known_utc": (pen + pd.Timedelta(minutes=5)).isoformat(),
+            "sweep_known_utc": (pen + pd.Timedelta(5, unit="min")).isoformat(),
             "sweep_extreme": 1999.5,
             "bias_4h": "BULLISH",
             "context_1h": bool(i % 2),
             "shift_outcome": "shift" if reached else "invalidated",
-            "shift_utc": (pen + pd.Timedelta(minutes=30)).isoformat() if reached else None,
+            "shift_utc": (pen + pd.Timedelta(30, unit="min")).isoformat() if reached else None,
             "shift_level": 2001.0 if reached else None,
             "cisd_level": 2000.5,
-            "cisd_utc": (pen + pd.Timedelta(minutes=20)).isoformat() if reached else None,
+            "cisd_utc": (pen + pd.Timedelta(20, unit="min")).isoformat() if reached else None,
             "aligned": i % 5 != 0,
         })
     return pd.DataFrame(rows)
@@ -93,7 +93,7 @@ def test_samples_stay_in_sample() -> None:
 def test_a_range_into_the_holdout_is_refused() -> None:
     with pytest.raises(PermissionError, match="holdout"):
         select_samples(detections(), PERIODS, seed=1, n=1, start=START,
-                       end=END + pd.Timedelta(minutes=5))
+                       end=END + pd.Timedelta(5, unit="min"))
 
 
 def test_filters_and_too_few_rows() -> None:
@@ -208,10 +208,10 @@ def test_complete_weeks_and_seeded_pick() -> None:
     assert [w.strftime("%Y-%m-%d") for w in weeks] == ["2024-01-07", "2024-01-28", "2024-02-04"]
     first, again = pick_recall_week(weeks, 3), pick_recall_week(weeks, 3)
     assert first == again and first.candidates == 3 and first.start in weeks
-    assert first.end - first.start == pd.Timedelta(days=6)
+    assert first.end - first.start == pd.Timedelta(6, unit="D")
     with pytest.raises(PermissionError, match="holdout"):
         complete_weeks(_recall_bars(), metals_calendar(), RECALL_PERIODS, start=start,
-                       end=end + pd.Timedelta(days=1))
+                       end=end + pd.Timedelta(1, unit="D"))
 
 
 def test_recall_week_files_have_no_detector_marks(tmp_path: Path) -> None:

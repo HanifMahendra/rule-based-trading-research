@@ -45,9 +45,9 @@ from trading_agent.mentor.data.loader import (
 )
 
 CLOCK_ZONE = "Europe/London"
-CLOCK_SHIFT = pd.Timedelta(hours=5)
+CLOCK_SHIFT = pd.Timedelta(5, unit="h")
 CLOCK_DESCRIPTION = "Europe/London wall time minus 5 hours"
-M1 = pd.Timedelta(minutes=1)
+M1 = pd.Timedelta(1, unit="min")
 _COLUMNS = ("timestamp", *PRICE_COLUMNS, "volume")
 
 

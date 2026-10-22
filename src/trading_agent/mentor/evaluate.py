@@ -174,7 +174,7 @@ def _after(
     if not row[column]:
         return None
     instant = _clock(date, row[column], number, column)
-    return instant + pd.Timedelta(days=1) if instant < sweep else instant
+    return instant + pd.Timedelta(1, unit="D") if instant < sweep else instant
 
 
 def order(shift: pd.Timestamp | None, cisd: pd.Timestamp | None) -> str:

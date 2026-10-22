@@ -1,5 +1,17 @@
 # Architecture Decision Log
 
+## 2026-10-23 — Timedelta construction without NumPy deprecation warnings
+
+**Context:** With the locked pandas 2.3.3 and NumPy 2.5.2, `pd.Timedelta(minutes=5)` and
+`pd.Timedelta("5min")` raise NumPy's "generic unit" DeprecationWarning inside pandas (about
+5,900 warnings per test run), which will become an error in a later NumPy.
+
+**Decision:** the mentor code and its tests build durations as `pd.Timedelta(n, unit=...)`, or
+from a `datetime.timedelta` or an offset. Values are identical: the main configuration rerun in
+memory gives a trade log identical to run `20261019T185013945686Z-d6b2f7e9eb7f` (15,585 rows,
+all columns, holdout hidden). Two warnings remain inside `exchange_calendars` at import; they
+need a dependency update, which is the owner's decision.
+
 ## 2026-10-23 — `sia mentor-evaluate`: fixed evaluation of the mentor's forms (R-Q5)
 
 **Context:** The owner asked for the evaluation to exist, tested on synthetic answers, before

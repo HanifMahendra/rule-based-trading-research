@@ -27,12 +27,12 @@ from trading_agent.mentor.data.sessions import open_mask
 from trading_agent.mentor.periods import EvaluationPeriods
 
 WIB = "Asia/Jakarta"
-BAR = pd.Timedelta(minutes=5)
-WEEK = pd.Timedelta(days=6)  # Sunday 00:00 to Saturday 00:00 UTC: one trading week of metals
+BAR = pd.Timedelta(5, unit="min")
+WEEK = pd.Timedelta(6, unit="D")  # Sunday 00:00 to Saturday 00:00 UTC: one trading week of metals
 # Predeclared recall matching rule (PROVISIONAL, 2026-10-22): a setup the mentor marks counts as
 # detected when the export has a sweep of the same side whose penetration candle opens within
 # this distance of the mentor's sweep time.
-MATCH_TOLERANCE = pd.Timedelta(minutes=15)
+MATCH_TOLERANCE = pd.Timedelta(15, unit="min")
 DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 # Columns of the per-sample review form; ``evaluate`` reads the filled form by these headers.
 REVIEW_COLUMNS = (
@@ -110,7 +110,7 @@ def pre_holdout_raw(raw: pd.DataFrame, periods: EvaluationPeriods) -> pd.DataFra
     """Raw 5M rows read before validation, cut one day after the holdout start so any source
     timezone offset is covered; ``pre_holdout`` makes the exact cut afterwards."""
     times = pd.to_datetime(raw["timestamp"], utc=True, format="mixed", errors="coerce")
-    margin = periods.holdout_start + pd.Timedelta(days=1)
+    margin = periods.holdout_start + pd.Timedelta(1, unit="D")
     return raw[times.isna() | (times < margin)].reset_index(drop=True)
 
 
@@ -253,8 +253,8 @@ def _describe(selection: Selection) -> str:
 
 
 def _week_label(week: RecallWeek) -> str:
-    monday = (week.start + pd.Timedelta(days=1)).tz_convert(WIB)
-    friday = (week.start + pd.Timedelta(days=5)).tz_convert(WIB)
+    monday = (week.start + pd.Timedelta(1, unit="D")).tz_convert(WIB)
+    friday = (week.start + pd.Timedelta(5, unit="D")).tz_convert(WIB)
     return f"pekan trading Senin {monday:%Y-%m-%d} sampai Jumat {friday:%Y-%m-%d} (WIB)"
 
 
@@ -404,7 +404,7 @@ def complete_weeks(
         raise PermissionError(f"Recall range ends {end} after the holdout start")
     stamps = pd.DatetimeIndex(bars["timestamp"])
     avoided = pd.DatetimeIndex(list(avoid)).tz_convert("UTC") if avoid else None
-    week = start.normalize() + pd.Timedelta(days=(6 - start.weekday()) % 7)
+    week = start.normalize() + pd.Timedelta((6 - start.weekday()) % 7, unit="D")
     weeks = []
     while week + WEEK <= end:
         stop = week + WEEK
@@ -415,7 +415,7 @@ def complete_weeks(
             present = stamps[(stamps >= week) & (stamps < stop)]
             if len(expected) and len(present) == len(expected) and expected.isin(present).all():
                 weeks.append(week)
-        week += pd.Timedelta(days=7)
+        week += pd.Timedelta(7, unit="D")
     return weeks
 
 

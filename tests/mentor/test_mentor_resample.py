@@ -63,7 +63,7 @@ def test_winter_4h_grid_is_anchored_at_17_new_york(bars: BarFactory) -> None:
     # New York winter is UTC-5: 17:00, 21:00, 01:00, ... New York = 22, 02, 06, 10, 14, 18 UTC.
     hours = sorted(set(htf["open_time"].dt.hour))
     assert hours == [2, 6, 10, 14, 18, 22]
-    assert (htf["close_time"] - htf["open_time"] == pd.Timedelta(hours=4)).all()
+    assert (htf["close_time"] - htf["open_time"] == pd.Timedelta(4, unit="h")).all()
 
 
 def test_summer_4h_grid_moves_with_daylight_saving_time(bars: BarFactory) -> None:

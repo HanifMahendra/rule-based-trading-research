@@ -20,9 +20,9 @@ from trading_agent.market_data.calendars import MarketCalendar
 from trading_agent.mentor.data.sessions import open_mask
 
 BAR_FREQ = "5min"
-BAR = pd.Timedelta(BAR_FREQ)
-_MINUTE = pd.Timedelta(minutes=1)
-_HOUR = pd.Timedelta(hours=1)
+BAR = pd.Timedelta(5, unit="min")  # BAR_FREQ
+_MINUTE = pd.Timedelta(1, unit="min")
+_HOUR = pd.Timedelta(1, unit="h")
 _ZERO = pd.Timedelta(0)
 REQUIRED_COLUMNS = ("timestamp", "open", "high", "low", "close", "volume")
 PRICE_COLUMNS = ("open", "high", "low", "close")

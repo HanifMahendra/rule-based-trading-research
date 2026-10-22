@@ -23,7 +23,7 @@ from trading_agent.mentor.detectors import candles_from_bars
 
 def _to_histdata_clock(utc: pd.DatetimeIndex) -> pd.Series:
     """Inverse of the documented clock: London wall time minus five hours, as raw text."""
-    london = utc.tz_convert("Europe/London").tz_localize(None) - pd.Timedelta(hours=5)
+    london = utc.tz_convert("Europe/London").tz_localize(None) - pd.Timedelta(5, unit="h")
     return pd.Series(london.strftime("%Y%m%d %H%M%S"))
 
 

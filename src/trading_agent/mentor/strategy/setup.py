@@ -158,7 +158,7 @@ def build_setup(market: SideMarket, sweep: Sweep, params: SetupParams) -> Setup 
         context_index = int(c5.close_time.searchsorted(hour_close, side="left"))
         draft.context_index = context_index
         ready = max(ready, context_index)
-        deadline = hour_close + pd.Timedelta(hours=params.context_valid_h)
+        deadline = hour_close + pd.Timedelta(params.context_valid_h, unit="h")
         if ready < n and c5.close_time[ready] > deadline:
             return draft.finish("context_expired", ready)
 

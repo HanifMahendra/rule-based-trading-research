@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
+from pandas.tseries.frequencies import to_offset
 
 from trading_agent.mentor.detectors import Candles
 
@@ -28,7 +29,7 @@ def make(
         low=data[:, 2].copy(),
         close=data[:, 3].copy(),
         open_time=pd.date_range("2024-01-08", periods=n, freq=bar, tz="UTC"),
-        bar=pd.Timedelta(bar),
+        bar=pd.Timedelta(to_offset(bar)),
         segment=np.asarray(segments if segments is not None else [0] * n, dtype=np.int64),
         usable=np.asarray(usable if usable is not None else [True] * n, dtype=bool),
     )

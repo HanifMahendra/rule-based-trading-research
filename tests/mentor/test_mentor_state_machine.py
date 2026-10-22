@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from detector_helpers import bar
+from pandas.tseries.frequencies import to_offset
 
 from trading_agent.mentor.detectors import Candles
 from trading_agent.mentor.strategy.lifecycle import simulate
@@ -48,7 +49,7 @@ def _candles(rows: list[Row], start: str, freq: str, segments: list[int] | None 
         low=data[:, 2].copy(),
         close=data[:, 3].copy(),
         open_time=pd.date_range(start, periods=n, freq=freq, tz="UTC"),
-        bar=pd.Timedelta(freq),
+        bar=pd.Timedelta(to_offset(freq)),
         segment=np.asarray(segments or [0] * n, dtype=np.int64),
         usable=np.ones(n, dtype=bool),
     )

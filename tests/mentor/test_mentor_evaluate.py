@@ -81,8 +81,8 @@ def test_wilson_and_order() -> None:
     assert round(low, 4) == 0.3006 and round(high, 4) == 0.9544
     assert wilson(0, 0) is None
     t = pd.Timestamp("2024-01-09 03:00", tz=UTC)
-    assert order(t, t - pd.Timedelta(minutes=5)) == "before"
-    assert order(t, t) == "same" and order(t, t + pd.Timedelta(minutes=5)) == "after"
+    assert order(t, t - pd.Timedelta(5, unit="min")) == "before"
+    assert order(t, t) == "same" and order(t, t + pd.Timedelta(5, unit="min")) == "after"
     assert order(None, t) == "unknown"
 
 
