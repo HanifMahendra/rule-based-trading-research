@@ -1,5 +1,24 @@
 # Architecture Decision Log
 
+## 2026-10-22 — Open question YQ-5: CISD confirmed before the Shift
+
+**Context:** In the bias-aligned sample (seed 20261023) four of ten setups had the CISD close
+before the Shift. The mentor's steps read Shift, then CISD; R-DT8 counts the CISD confirmation
+from the sweep-low candle on and does not require that order.
+
+**Frequency (owner request, frequencies only):** current detectors on the data before the
+holdout, in sample (2021-01-04 to 2025-02-11 without February–July 2023), sweeps with a shift
+and a confirmed CISD: before the Shift 1,845 of 5,310 (34.7%), on the Shift candle 2,210
+(41.6%), after 1,255 (23.6%). TBS: 1,327 / 1,596 / 842 of 3,765. TS: 518 / 614 / 413 of 1,545.
+Placed orders of the main configuration: 271 before, 259 same candle, 43 after (of 573).
+Sources (local): `artifacts/mentor/samples/random_seed20261022/detections_current_pre_holdout.csv`
+(detector export of the data before 2025-02-12 at commit `235f698`) and the run
+`20261019T185013945686Z-d6b2f7e9eb7f`.
+
+**Decision:** Open question YQ-5 for Yakitori (spec section 11, mentor notes). No outcome, R or
+expectancy by this order was computed, and the default (R-DT8) stays until Yakitori answers;
+any change after that is a new trial with a new pre-registration.
+
 ## 2026-10-22 — `sia mentor-samples`: seeded detector samples for the mentor (R-Q4)
 
 **Context:** The owner chose to clarify the rules with Yakitori first (decision b) and asked

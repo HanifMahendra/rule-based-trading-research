@@ -11,7 +11,8 @@
   SQ-21, replaces Dukascopy with HistData.com (SQ-1), sets the XAUUSD tick size (SQ-27) and adds
   section 12, "Decisions for review". Earlier: v0.4 confirmed the 4H grid (SQ-2) and SQ-26; v0.3
   SQ-24/SQ-25; v0.2 SQ-1 to SQ-4 and SQ-22. Documentation only, 2026-10-22: the YQ-1 and YQ-2
-  frequencies in section 11 use the in-sample scope of v0.8, and YQ-4 (break-even) is added.
+  frequencies in section 11 use the in-sample scope of v0.8, and YQ-4 (break-even) and YQ-5
+  (CISD before the shift) are added.
 - Companion notes: `docs/mentor-notes.md` (the mentor's answers and real examples; screenshots
   in `docs/mentor-examples/`).
 - Decision record: `docs/decisions/001-pivot-to-rule-based-setup.md`
@@ -626,6 +627,16 @@ Questions for Yakitori (asked by the owner; defaults apply until answered):
   (R-SM9: the first 5M close above the latest minor swing high confirmed after the fill).
   Default: R-SM9 (`breakeven = structure`). Frequency: 137 of the 360 trades of the main
   configuration (38%) leave at break-even (`reports/xauusd_in_sample_2026-10-20.md`).
+- **YQ-5** Must the CISD be confirmed after the Shift, or may the close above the CISD line
+  come before the Shift or on the Shift candle? The mentor's steps read Shift, then CISD;
+  R-DT8 counts the confirmation from the sweep-low candle on, so the order is not required.
+  Default: R-DT8 (order not required). Frequency in sample (current detectors on the data before
+  the holdout, 2021-01-04 to 2025-02-11 without February–July 2023, sweeps that reached a shift
+  and a confirmed CISD): CISD close before the Shift in 1,845 of 5,310 (34.7%), on the Shift
+  candle in 2,210 (41.6%), after it in 1,255 (23.6%); TBS 1,327 / 1,596 / 842 of 3,765
+  (35.2% / 42.4% / 22.4%), TS 518 / 614 / 413 of 1,545 (33.5% / 39.7% / 26.7%). Among the 573
+  placed orders of the main configuration: 271 before, 259 on the same candle, 43 after.
+  Only frequencies were counted; no result by this order was computed.
 
 The YQ-1 and YQ-2 frequencies above were first written with spec v0.7, when the in-sample range
 still included February–July 2023 (84 of 2,976 and 114 of 584, 19.5%); since v0.8 that range is

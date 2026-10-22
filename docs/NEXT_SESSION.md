@@ -82,6 +82,9 @@ The backtest uses the defaults in brackets until Yakitori answers.
    BE came after a break at a level far above the structure rule the backtest uses now (the
    first 5M close above the latest minor swing high after the fill). In the backtest about 38%
    of the trades leave at break-even.
+5. **YQ-5** Must the CISD close come after the Shift, or may it come before or on the Shift
+   candle? *(Default: order not required; before 34.7%, same candle 41.6%, after 23.6% of the
+   in-sample sweeps that reached both.)*
 
 ## Useful commands (Windows PowerShell)
 

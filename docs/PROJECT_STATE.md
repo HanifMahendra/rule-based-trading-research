@@ -174,8 +174,9 @@ closed. Pushing the prepared CI workflow needs the owner's permission.
 - Open in `docs/setup-spec.md`: SQ-22 (final edge-gate form, before any edge claim) and SQ-28
   (US30 source). Everything else is answered; the agent's technical decisions are listed for
   review in the spec's section 12 (PROVISIONAL).
-- Yakitori's answers to YQ-1 to YQ-4 (spec section 11; YQ-3 decides rule c, which in sample
-  cancels more orders than fill; YQ-4 decides the break-even rule, about 38% of the trades).
+- Yakitori's answers to YQ-1 to YQ-5 (spec section 11; YQ-3 decides rule c, which in sample
+  cancels more orders than fill; YQ-4 decides the break-even rule, about 38% of the trades;
+  YQ-5 decides whether the CISD must follow the Shift, which only 43 of 573 placed orders do).
 - Review of the in-sample report and the next step (holdout run of the four pre-registered
   configurations, or changes first; any change needs a new pre-registration).
 - Before any push: the owner reviews `git grep -i claude` and the full messages of every commit

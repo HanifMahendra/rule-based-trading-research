@@ -77,8 +77,8 @@ With the 1H context the setup was rejected (no context candle).
 
 ### Open questions for Yakitori (asked by the owner on 2026-10-20)
 
-The backtester uses the owner's defaults until Yakitori answers (spec section 11, YQ-1 to YQ-4;
-YQ-4 added 2026-10-22).
+The backtester uses the owner's defaults until Yakitori answers (spec section 11, YQ-1 to YQ-5;
+YQ-4 and YQ-5 added 2026-10-22).
 
 1. Can the candle that sweeps the low also be the Shift candle? *Default: yes (2.8% of the
    setups that reach a shift, 2021-01 to 2025-02).*
@@ -94,6 +94,10 @@ YQ-4 added 2026-10-22).
    "Break" levels, far above the structure rule the backtest uses now (the first 5M close above
    the latest minor swing high after the fill). *Default: that structure rule; about 38% of the
    trades leave at break-even.*
+5. Must the CISD close come after the Shift? Or may price close above the CISD line before the
+   Shift, or on the Shift candle itself? *Default: the order is not required. In about a third
+   of the cases the CISD close comes before the Shift, in about 42% on the same candle, and only
+   in about a quarter after it.*
 
 ### Visual convention
 
