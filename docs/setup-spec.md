@@ -592,7 +592,10 @@ Fixed before any in-sample performance number was computed.
   charts without detector marks; the mentor marks every setup there first, before seeing any
   sample. A marked setup counts as detected when the full export of that week has a sweep of
   the same side whose penetration candle opens within 15 minutes of the mentor's sweep time
-  (PROVISIONAL, fixed before any answer).
+  (PROVISIONAL, fixed before any answer). The form also asks for the mentor's Shift candle and
+  CISD close candle (all times are 5M candle open times in WIB), so the evaluation reports the
+  mentor's own CISD/Shift order with the YQ-5 definition (before / same candle / after;
+  locked 2026-10-23, before the form was sent).
 
 ## 11. Open questions for the owner
 

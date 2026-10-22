@@ -228,6 +228,8 @@ def test_recall_week_files_have_no_detector_marks(tmp_path: Path) -> None:
     template = (out / "recall_template.md").read_text(encoding="utf-8")
     assert "Senin 2024-01-08" in template and "seed 9" in template and "±15 menit" in template
     assert "tanpa penanda" in template and "sebelum melihat sampel" in template
+    assert "| Jam Shift (WIB) | Jam CISD close (WIB) | Level CISD |" in template
+    assert "jam buka candle 5M" in template and "candle yang sama" in template
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
     assert meta["seed"] == 9 and meta["bars"] > 0 and meta["match_tolerance_minutes"] == 15
     selection = select_samples(detections(), PERIODS, seed=5, n=2, start=START, end=END)

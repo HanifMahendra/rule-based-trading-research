@@ -475,8 +475,16 @@ def recall_charts(bars: pd.DataFrame, week: RecallWeek) -> list[tuple[str, str]]
     return charts
 
 
+# Columns of the recall form; ``evaluate`` reads the filled form by these headers.
+RECALL_COLUMNS = (
+    "#", "Tanggal (WIB)", "Jam candle sweep (WIB)", "Arah (long/short)", "Level SSL/BSL",
+    "TS/TBS", "Jam Shift (WIB)", "Jam CISD close (WIB)", "Level CISD",
+    "Akan entry? (ya/tidak)", "Catatan",
+)
+
+
 def recall_template(week: RecallWeek) -> str:
-    rows = [f"| {i} |  |  |  |  |  |  |  |  |  |" for i in range(1, 16)]
+    rows = [f"| {i} |" + "  |" * (len(RECALL_COLUMNS) - 1) for i in range(1, 16)]
     minutes = int(MATCH_TOLERANCE.total_seconds() // 60)
     return "\n".join([
         "# Recall mentor: setup yang ditunjuk sendiri, XAUUSD",
@@ -501,11 +509,23 @@ def recall_template(week: RecallWeek) -> str:
         "penting jamnya.",
         "5. Setelah selesai, formulir ini tidak diubah lagi, juga setelah melihat sampel.",
         "",
+        "## Cara mengisi kolom",
+        "",
+        "- Semua jam ditulis `HH:MM` dalam WIB, sebagai **jam buka candle 5M** (seperti label "
+        "candle di TradingView). Tanggal ditulis `YYYY-MM-DD` (tanggal WIB candle sweep).",
+        "- *Jam candle sweep*: candle 5M pertama yang menembus level SSL (long) atau BSL "
+        "(short).",
+        "- *Jam Shift*: candle 5M yang close menembus swing dan menandai Shift.",
+        "- *Jam CISD close*: candle 5M pertama yang **close** melewati garis CISD (di atas untuk "
+        "long, di bawah untuk short). Kalau candle itu sama dengan candle Shift, tulis jam yang "
+        "sama.",
+        "- *Arah*: `long` atau `short`. *TS/TBS*: `TS` atau `TBS`. *Akan entry?*: `ya` atau "
+        "`tidak`. Kolom yang tidak diketahui dibiarkan kosong.",
+        "",
         "## Setup yang ditemukan mentor",
         "",
-        "| # | Tanggal (WIB) | Jam candle sweep (WIB) | Arah (long/short) | Level SSL/BSL "
-        "| TS/TBS | Jam Shift | Level CISD | Akan entry? (ya/tidak) | Catatan |",
-        "|---:|---|---|---|---|---|---|---|---|---|",
+        "| " + " | ".join(RECALL_COLUMNS) + " |",
+        "|---:|" + "---|" * (len(RECALL_COLUMNS) - 1),
         *rows,
         "",
         "## Cara pencocokan (ditetapkan sebelum ada jawaban)",
@@ -513,6 +533,10 @@ def recall_template(week: RecallWeek) -> str:
         "Setup mentor dihitung **terdeteksi** jika ekspor detektor penuh untuk minggu ini memuat "
         f"sweep dengan arah yang sama dan candle penetrasinya dibuka dalam ±{minutes} menit dari "
         "jam sweep mentor. Recall = setup terdeteksi / semua setup mentor.",
+        "",
+        "Urutan CISD dan Shift dari tanda mentor sendiri dilaporkan dengan definisi yang sama "
+        "seperti YQ-5: *sebelum* (candle CISD close lebih awal dari candle Shift), *candle yang "
+        "sama*, atau *sesudah*.",
         "",
     ])
 

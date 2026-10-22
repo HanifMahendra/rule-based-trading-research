@@ -1,5 +1,15 @@
 # Architecture Decision Log
 
+## 2026-10-23 — Recall form records the CISD close candle (locked before sending)
+
+**Decision (owner):** the recall form gets a column "Jam CISD close (WIB)" next to the Shift
+time and the CISD level, with filling rules: every time is the 5M candle open time in WIB (as
+TradingView labels candles), the sweep time is the first candle through the level, the CISD
+close is the first candle that closes beyond the CISD line, and the same time is written when it
+is the Shift candle. The evaluation reports the mentor's own CISD/Shift order with the YQ-5
+definition (CISD candle earlier than the Shift candle / same candle / later). Locked before the
+form is sent. The recall folder was rebuilt with the same seed (same week).
+
 ## 2026-10-22 — Recall week for the mentor (`sia mentor-recall-week`)
 
 **Context:** The owner asked that recall be measured on one specific in-sample week, drawn with
