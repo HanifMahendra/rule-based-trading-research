@@ -89,6 +89,7 @@ The backtest uses the defaults in brackets until Yakitori answers.
 ./scripts/check.ps1
 .venv/Scripts/sia mentor-load data/xauusd_5m.csv --source-timezone UTC
 .venv/Scripts/sia mentor-report --help
+.venv/Scripts/sia mentor-samples --help   # seeded in-sample detector samples for the mentor
 ```
 
 Data (`data/`) and run artifacts (`artifacts/`) are local and not in git; the raw HistData

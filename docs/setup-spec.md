@@ -584,7 +584,9 @@ Fixed before any in-sample performance number was computed.
   2026-09-29: sweep around 15:00–15:30 WIB (08:00–08:30 UTC), entry at the CISD, target reached
   around 18:00 WIB (11:00 UTC). Deferred until US30 data exists (SQ-23).
 - **R-Q4 (OWNER)** Validate the detectors on real data: check that they find patterns similar to
-  the mentor's examples (`docs/mentor-notes.md`).
+  the mentor's examples (`docs/mentor-notes.md`). Seeded in-sample samples with charts and a
+  review template for the mentor: `sia mentor-samples` (precision per sample; recall from the
+  setups the mentor marks over a whole range).
 
 ## 11. Open questions for the owner
 

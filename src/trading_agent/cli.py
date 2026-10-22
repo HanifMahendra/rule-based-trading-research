@@ -133,6 +133,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--experiment-log", type=Path, default=Path("artifacts/experiments/log.jsonl")
     )
     report_cmd.add_argument("--seeds", type=int, default=200, help="Random-entry seeds")
+    samples = subparsers.add_parser(
+        "mentor-samples", help="Seeded in-sample detector samples with charts for the mentor"
+    )
+    _add_mentor_data_arguments(samples)
+    samples.add_argument("--detections", type=Path, required=True, help="mentor-detect CSV")
+    samples.add_argument("--config", type=Path, required=True, help="Periods (holdout start)")
+    samples.add_argument("--seed", type=int, required=True)
+    samples.add_argument("--n", type=int, default=15, help="Number of samples")
+    samples.add_argument("--start", type=pd.Timestamp, required=True, help="UTC, inclusive")
+    samples.add_argument("--end", type=pd.Timestamp, required=True, help="UTC, exclusive")
+    samples.add_argument("--side", choices=("long", "short"))
+    samples.add_argument("--sweep-type", choices=("TS", "TBS"))
+    samples.add_argument("--aligned", action=argparse.BooleanOptionalAction, default=None,
+                         help="4H bias in the setup's direction")
+    samples.add_argument("--context-1h", action=argparse.BooleanOptionalAction, default=None)
+    samples.add_argument("--reached-cisd", action="store_true",
+                         help="Only sweeps whose shift was found and CISD confirmed")
+    samples.add_argument("--output-dir", type=Path, required=True, help="New directory")
     prereg = subparsers.add_parser(
         "mentor-preregister", help="Log the pre-registered holdout configurations as a record"
     )
@@ -232,6 +250,8 @@ def main() -> None:
         "mentor-load", "mentor-verify-htf", "mentor-detect", "mentor-backtest", "mentor-report"
     ):
         _run_mentor_data_command(args)
+    elif args.command == "mentor-samples":
+        _run_mentor_samples(args)
     elif args.command == "mentor-preregister":
         from trading_agent.backtest.comparison import append_experiment_log
         from trading_agent.mentor.backtest.runs import preregistration_record
@@ -328,6 +348,53 @@ def _run_mentor_data_command(args: argparse.Namespace) -> None:
     print(json.dumps(comparison_summary(comparison), indent=2))
     if not comparison.all_within_tolerance:
         raise SystemExit(1)
+
+
+def _utc_timestamp(value: pd.Timestamp) -> pd.Timestamp:
+    return value.tz_localize("UTC") if value.tzinfo is None else value.tz_convert("UTC")
+
+
+def _run_mentor_samples(args: argparse.Namespace) -> None:
+    """Samples for the mentor: in sample only; bars are cut at the holdout before loading."""
+    from trading_agent.mentor.backtest.runs import file_sha256
+    from trading_agent.mentor.data.loader import validate_5m_frame
+    from trading_agent.mentor.periods import load_periods
+    from trading_agent.mentor.review import (
+        SampleFilter,
+        pre_holdout,
+        pre_holdout_raw,
+        select_samples,
+        write_review_set,
+    )
+
+    periods = load_periods(args.config)
+    selection = select_samples(
+        pd.read_csv(args.detections),
+        periods,
+        seed=args.seed,
+        n=args.n,
+        start=_utc_timestamp(args.start),
+        end=_utc_timestamp(args.end),
+        filters=SampleFilter(args.side, args.sweep_type, args.aligned, args.context_1h,
+                             args.reached_cisd),
+    )
+    raw = pre_holdout_raw(pd.read_csv(args.path, dtype=str, keep_default_na=False), periods)
+    validated = validate_5m_frame(
+        raw,
+        source_timezone=args.source_timezone,
+        calendar=calendar_by_name(args.calendar),
+        timestamp_format=args.timestamp_format,
+        source=str(args.path),
+    )
+    bars = pre_holdout(validated.frame, periods)
+    identity = {
+        "detections": {str(args.detections): file_sha256(args.detections)},
+        "bars": {str(args.path): file_sha256(args.path)},
+        "config": {str(args.config): file_sha256(args.config)},
+    }
+    directory = write_review_set(selection, bars, args.output_dir, identity, str(args.detections))
+    print(json.dumps({"output": str(directory), "samples": len(selection.rows),
+                      "pool": selection.pool, "seed": selection.seed}, indent=2))
 
 
 def _check_holdout_request(args: argparse.Namespace) -> None:

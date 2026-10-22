@@ -1,5 +1,25 @@
 # Architecture Decision Log
 
+## 2026-10-22 — `sia mentor-samples`: seeded detector samples for the mentor (R-Q4)
+
+**Context:** The owner chose to clarify the rules with Yakitori first (decision b) and asked
+for random detector samples with charts, reproducible from a seed.
+
+**Decision (owner-approved):** `trading_agent.mentor.review` and `sia mentor-samples` draw `n`
+rows with a seed from a `mentor-detect` export, within a date range and optional filters (side,
+sweep type, bias-aligned, 1H context, shift and CISD reached). Fail closed for the holdout: a
+range ending after the holdout start is refused before any data is read, only `in_sample`
+rows are drawn, and the 5M bars are cut at the holdout start (a one-day margin before
+validation, the exact cut after). Charts are plain SVG, so no plotting dependency is added.
+Each set is a new directory (never overwritten) with `samples.csv`, the charts, `index.html`,
+`review_template.md` (verdict per sample, plus the mentor's own setups for recall) and
+`meta.json` (seed, range, filters, pool size, SHA256 of the inputs).
+
+**Consequences:** The export `artifacts/mentor/xauusd_detections_v1.csv` predates two detector
+commits and the rebuilt 5M file; recomputed on pre-holdout data with the current code it is
+identical from 2024-01-12 on (only warm-up rows of 2024-01-02 to 01-11 differ), so samples use
+2024-01-12 to 2025-02-11.
+
 ## 2026-10-22 — Holdout pre-registration checked inside `run_backtest`
 
 **Context:** The audit found that only the CLI checked the pre-registration (R-V8); a direct

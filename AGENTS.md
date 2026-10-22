@@ -111,8 +111,9 @@ src/trading_agent/
                  (swings, liquidity, sweeps, shift, CISD, 4H bias, 1H context, ATR, export),
                  strategy/ (parameters, setup construction, order/position lifecycle),
                  backtest/ (engine with one position per instrument, holdout guard, runs,
-                 grids, trial log), periods (frozen periods, walk-forward windows),
-                 instruments and price/fill rules
+                 grids, trial log), periods (frozen periods, walk-forward windows, holdout
+                 pre-registration), review (seeded detector samples, charts and the
+                 mentor's review template), instruments and price/fill rules
 ```
 
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,
