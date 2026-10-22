@@ -94,6 +94,7 @@ The backtest uses the defaults in brackets until Yakitori answers.
 .venv/Scripts/sia mentor-report --help
 .venv/Scripts/sia mentor-samples --help   # seeded in-sample detector samples for the mentor
 .venv/Scripts/sia mentor-recall-week --help   # seeded plain-chart week for the mentor's recall
+.venv/Scripts/sia mentor-evaluate --help      # precision, recall, CISD/Shift order from forms
 ```
 
 Data (`data/`) and run artifacts (`artifacts/`) are local and not in git; the raw HistData

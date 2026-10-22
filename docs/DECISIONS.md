@@ -1,5 +1,21 @@
 # Architecture Decision Log
 
+## 2026-10-23 — `sia mentor-evaluate`: fixed evaluation of the mentor's forms (R-Q5)
+
+**Context:** The owner asked for the evaluation to exist, tested on synthetic answers, before
+the forms are sent, so the numbers follow mechanically from the answers.
+
+**Decision (owner-approved):** format `mentor-evaluation/1` (spec R-Q5): precision per sample
+set with a Wilson 95% interval and the parts named as wrong; recall with the predeclared ±15
+minute rule, split by the mentor's "Akan entry?" answer; the bias-aligned detector setups of
+the week the mentor did not mark (a count); the mentor's own CISD/Shift order with the YQ-5
+definition. Forms are parsed strictly by their fixed headers (`REVIEW_COLUMNS`,
+`RECALL_COLUMNS`) and fail closed. No outcome, R or expectancy is computed; a test checks that
+the output has none.
+
+**Consequences:** None for the backtest rules or results. The command runs once per set of
+answers into a new directory.
+
 ## 2026-10-23 — Recall form records the CISD close candle (locked before sending)
 
 **Decision (owner):** the recall form gets a column "Jam CISD close (WIB)" next to the Shift

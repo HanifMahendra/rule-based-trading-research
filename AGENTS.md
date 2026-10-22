@@ -113,8 +113,9 @@ src/trading_agent/
                  backtest/ (engine with one position per instrument, holdout guard, runs,
                  grids, trial log), periods (frozen periods, walk-forward windows, holdout
                  pre-registration), review (seeded detector samples, charts, the
-                 mentor's review template and the plain-chart recall week), instruments
-                 and price/fill rules
+                 mentor's review template and the plain-chart recall week), evaluate
+                 (precision, recall and CISD/Shift order from the mentor's filled forms),
+                 instruments and price/fill rules
 ```
 
 The US-equity pipeline is frozen as an infrastructure regression testbed. Target instruments,

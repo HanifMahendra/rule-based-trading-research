@@ -596,6 +596,27 @@ Fixed before any in-sample performance number was computed.
   CISD close candle (all times are 5M candle open times in WIB), so the evaluation reports the
   mentor's own CISD/Shift order with the YQ-5 definition (before / same candle / after;
   locked 2026-10-23, before the form was sent).
+- **R-Q5 (OWNER, 2026-10-23) Evaluation of the mentor's forms**: `sia mentor-evaluate --review
+  SET_DIR FORM ... --recall WEEK_DIR FORM --detections CSV --config CONFIG --output-dir DIR`
+  writes a new directory with `evaluation.json` and `evaluation.md`, format
+  `mentor-evaluation/1`. Only counts and proportions; no outcome, R or expectancy.
+  - Forms are read by their fixed table headers; a verdict other than `valid`, `tidak valid`
+    or empty, review rows that differ from `samples.csv`, a recall time that is not a 5M
+    candle open, a sweep outside the week, or a week reaching the holdout stop the command.
+  - `format`; `inputs` (SHA256 of the forms, the detector export and the config).
+  - `precision`: one entry per set with `set`, `seed`, `filters`, `n`, `valid`, `invalid`,
+    `unanswered`, `precision` (`value` = valid / (valid + invalid), `ci95` Wilson),
+    `wrong_parts` (counts of `sweep`, `shift`, `cisd`, `bias_4h`, `context_1h`, `other` from
+    the "Bagian yang salah" text of invalid samples) and `samples` (per sample: verdict, parts,
+    reason).
+  - `recall` (or null): `week`, `tolerance_minutes` (15), `marked`, `detected`, `recall`
+    (`value`, `ci95` Wilson), `by_entry` (marked and detected per "Akan entry?" answer),
+    `detector_setups_in_week` (bias-aligned sweeps of the export with a shift and a confirmed
+    CISD), `detector_setups_not_marked` (those without a mentor setup of the same side within
+    15 minutes), `cisd_shift_order` (`before`, `same`, `after`, `unknown`, YQ-5 definition on
+    the mentor's own times) and `setups` (per marked setup: times in UTC, the nearest matching
+    sweep or null, the order). Shift and CISD times earlier than the sweep candle are read as
+    the next WIB day.
 
 ## 11. Open questions for the owner
 

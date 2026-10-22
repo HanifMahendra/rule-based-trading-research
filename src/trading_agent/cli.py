@@ -164,6 +164,17 @@ def build_parser() -> argparse.ArgumentParser:
     recall.add_argument("--avoid", type=Path, nargs="*", default=[],
                         help="samples.csv files whose weeks are skipped")
     recall.add_argument("--output-dir", type=Path, required=True, help="New directory")
+    evaluate = subparsers.add_parser(
+        "mentor-evaluate", help="Precision, recall and CISD/Shift order from the mentor's forms"
+    )
+    evaluate.add_argument("--review", nargs=2, action="append", default=[], type=Path,
+                          metavar=("SET_DIR", "FORM"), help="Sample set and its filled form")
+    evaluate.add_argument("--recall", nargs=2, type=Path, metavar=("WEEK_DIR", "FORM"),
+                          help="Recall week and its filled form")
+    evaluate.add_argument("--detections", type=Path,
+                          help="Full mentor-detect export covering the recall week")
+    evaluate.add_argument("--config", type=Path, required=True, help="Periods (holdout start)")
+    evaluate.add_argument("--output-dir", type=Path, required=True, help="New directory")
     prereg = subparsers.add_parser(
         "mentor-preregister", help="Log the pre-registered holdout configurations as a record"
     )
@@ -267,6 +278,8 @@ def main() -> None:
         _run_mentor_samples(args)
     elif args.command == "mentor-recall-week":
         _run_mentor_recall_week(args)
+    elif args.command == "mentor-evaluate":
+        _run_mentor_evaluate(args)
     elif args.command == "mentor-preregister":
         from trading_agent.backtest.comparison import append_experiment_log
         from trading_agent.mentor.backtest.runs import preregistration_record
@@ -412,6 +425,44 @@ def _run_mentor_recall_week(args: argparse.Namespace) -> None:
     }
     directory = write_recall_week(week, bars, args.output_dir, identity)
     print(json.dumps({"output": str(directory), **week.describe()}, indent=2))
+
+
+def _run_mentor_evaluate(args: argparse.Namespace) -> None:
+    """Counts and proportions from the mentor's filled forms (format mentor-evaluation/1)."""
+    from trading_agent.mentor.backtest.runs import file_sha256
+    from trading_agent.mentor.evaluate import (
+        FORMAT,
+        evaluate_recall,
+        evaluate_review,
+        write_evaluation,
+    )
+    from trading_agent.mentor.periods import load_periods
+
+    if not args.review and not args.recall:
+        raise SystemExit("Give --review and/or --recall")
+    if args.recall and not args.detections:
+        raise SystemExit("--recall needs --detections")
+    periods = load_periods(args.config)
+    forms = [form for _, form in args.review] + ([args.recall[1]] if args.recall else [])
+    report = {
+        "format": FORMAT,
+        "inputs": {
+            "forms": {str(form): file_sha256(form) for form in forms},
+            "detections": {str(args.detections): file_sha256(args.detections)}
+            if args.detections else None,
+            "config": {str(args.config): file_sha256(args.config)},
+        },
+        "precision": [
+            evaluate_review(set_dir, form.read_text(encoding="utf-8"))
+            for set_dir, form in args.review
+        ],
+        "recall": evaluate_recall(
+            args.recall[0], args.recall[1].read_text(encoding="utf-8"),
+            pd.read_csv(args.detections), periods,
+        ) if args.recall else None,
+    }
+    directory = write_evaluation(report, args.output_dir)
+    print(json.dumps({"output": str(directory), "format": FORMAT}, indent=2))
 
 
 def _run_mentor_samples(args: argparse.Namespace) -> None:

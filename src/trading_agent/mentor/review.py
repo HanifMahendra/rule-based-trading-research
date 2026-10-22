@@ -34,6 +34,10 @@ WEEK = pd.Timedelta(days=6)  # Sunday 00:00 to Saturday 00:00 UTC: one trading w
 # this distance of the mentor's sweep time.
 MATCH_TOLERANCE = pd.Timedelta(minutes=15)
 DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+# Columns of the per-sample review form; ``evaluate`` reads the filled form by these headers.
+REVIEW_COLUMNS = (
+    "#", "Arah", "Tipe", "Penetrasi (WIB)", "Shift", "Penilaian", "Bagian yang salah", "Alasan",
+)
 
 
 @dataclass(frozen=True)
@@ -304,8 +308,8 @@ def review_template(selection: Selection, recall: RecallWeek | None = None) -> s
         "Isi *Penilaian* dengan `valid` atau `tidak valid`. Kalau tidak valid, tulis bagian mana "
         "yang salah (sweep, Shift, CISD, bias 4H, konteks 1H) dan alasannya.",
         "",
-        "| # | Arah | Tipe | Penetrasi (WIB) | Shift | Penilaian | Bagian yang salah | Alasan |",
-        "|---:|---|---|---|---|---|---|---|",
+        "| " + " | ".join(REVIEW_COLUMNS) + " |",
+        "|---:|" + "---|" * (len(REVIEW_COLUMNS) - 1),
     ]
     for _, row in selection.rows.iterrows():
         pen = _ts(row["penetration_utc"])
