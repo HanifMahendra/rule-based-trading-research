@@ -1,5 +1,22 @@
 # Architecture Decision Log
 
+## 2026-10-22 — Holdout pre-registration checked inside `run_backtest`
+
+**Context:** The audit found that only the CLI checked the pre-registration (R-V8); a direct
+call of `run_backtest` with any approval text would have built and simulated the holdout for
+any parameter set.
+
+**Decision (owner-approved):** `load_periods` now also loads `[holdout_preregistration]`
+(`EvaluationPeriods.holdout_registered`, at the default `SetupParams`); `run_backtest` raises
+`PermissionError` before building any setup when an approval text is given and `params` does
+not equal one of them exactly. `load_preregistered` moved from `backtest/runs.py` to
+`periods.py`; the CLI's early check before reading data stays.
+
+**Consequences:** No change without an approval text (the main run still gives 137 BE, 170 SL,
+53 TP). A test pins the four R-V8 params ids, so a change of a `SetupParams` default fails the
+suite instead of silently changing what the holdout may run. A caller who builds an
+`EvaluationPeriods` with its own list can still bypass the check; that needs intent.
+
 ## 2026-10-22 — Documentation audit corrections (no behavior change)
 
 **Context:** A read-only audit of `docs/NEXT_SESSION.md` against the repository (tests, git

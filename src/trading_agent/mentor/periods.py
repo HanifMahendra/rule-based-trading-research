@@ -7,17 +7,22 @@ range by time (floored to a UTC day), so the boundary cannot drift silently.
 Excluded ranges (owner decision) leave the evaluation like the problem period: setups placed in
 them are reported separately, and walk-forward windows never span them; each clean block of the
 in-sample range gets its own windows.
+
+The same file pre-registers the only parameter sets a holdout run may evaluate (R-V8); they are
+loaded with the periods so the engine checks them wherever it is called from.
 """
 
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
 import pandas as pd
+
+from trading_agent.mentor.strategy.params import SetupParams
 
 Period = Literal["outside", "in_sample", "excluded", "holdout", "problem"]
 
@@ -56,6 +61,7 @@ class EvaluationPeriods:
     problem_start: pd.Timestamp
     frozen_on: date
     excluded: tuple[ExcludedRange, ...] = ()
+    holdout_registered: tuple[SetupParams, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.evaluation_start < self.holdout_start < self.evaluation_end:
@@ -123,7 +129,18 @@ class EvaluationPeriods:
         return tuple(windows)
 
 
+def load_preregistered(config: Path, base: SetupParams | None = None) -> tuple[SetupParams, ...]:
+    """The holdout configurations pre-registered in ``[holdout_preregistration]`` (R-V8)."""
+    with config.open("rb") as handle:
+        section: dict[str, Any] = tomllib.load(handle).get("holdout_preregistration", {})
+    if not section:
+        return ()
+    base = replace(base or SetupParams(), **section.get("common", {}))
+    return tuple(replace(base, **item) for item in section["configs"])
+
+
 def load_periods(path: Path) -> EvaluationPeriods:
+    """Frozen periods and the holdout pre-registration (at the default ``SetupParams``)."""
     with path.open("rb") as handle:
         config: dict[str, Any] = tomllib.load(handle)
     periods = config["periods"]
@@ -138,4 +155,5 @@ def load_periods(path: Path) -> EvaluationPeriods:
             ExcludedRange(_utc(item["start"]), _utc(item["end"]), str(item["reason"]))
             for item in config.get("excluded", [])
         ),
+        holdout_registered=load_preregistered(path),
     )

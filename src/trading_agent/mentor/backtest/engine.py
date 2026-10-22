@@ -4,7 +4,8 @@ R-V3a, R-V6, R-EN1 to R-EN5).
 Every setup of both sides is built (stage 4) and labeled with its period. Placed setups are
 taken in order of placement; while an order or position occupies the instrument, later ones are
 ``skipped_busy``. Setups of the holdout are dropped before any simulation unless the caller
-passes an explicit holdout approval.
+passes an explicit holdout approval, and an approval is refused for any parameter set that is
+not pre-registered (R-V8).
 """
 
 from __future__ import annotations
@@ -150,9 +151,15 @@ def run_backtest(
     """Build, label and simulate every setup of ``markets`` (long and mirrored short).
 
     ``holdout_approval`` is the owner's explicit approval text; without it, setups decided in
-    the holdout are dropped before simulation (R-V3a).
+    the holdout are dropped before simulation (R-V3a). With it, ``params`` must equal one of
+    ``periods.holdout_registered`` exactly, or nothing is built (R-V8).
     """
     include_holdout = bool(holdout_approval and holdout_approval.strip())
+    if include_holdout and params not in periods.holdout_registered:
+        raise PermissionError(
+            "Parameter set is not pre-registered for the holdout (R-V8); an approval text "
+            "does not change that"
+        )
     labeled: list[tuple[SideMarket, Setup, Period]] = []
     for market in markets:
         for setup in build_setups(market, params):

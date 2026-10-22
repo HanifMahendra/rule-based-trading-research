@@ -152,18 +152,11 @@ def write_run(
 
 
 
-def load_preregistered(config: Path, base: SetupParams | None = None) -> tuple[SetupParams, ...]:
-    """The holdout configurations pre-registered in ``[holdout_preregistration]`` (R-V8)."""
-    with config.open("rb") as handle:
-        section: dict[str, Any] = tomllib.load(handle).get("holdout_preregistration", {})
-    if not section:
-        return ()
-    base = replace(base or SetupParams(), **section.get("common", {}))
-    return tuple(replace(base, **item) for item in section["configs"])
-
-
 def require_preregistered(params: SetupParams, preregistered: tuple[SetupParams, ...]) -> None:
-    """Fail closed: the holdout may only run a pre-registered parameter set, exactly (R-V8)."""
+    """Fail closed: the holdout may only run a pre-registered parameter set, exactly (R-V8).
+
+    The CLI calls this before any data is read; ``run_backtest`` repeats the check itself.
+    """
     allowed = {params_id(item) for item in preregistered}
     if params_id(params) not in allowed:
         raise PermissionError(

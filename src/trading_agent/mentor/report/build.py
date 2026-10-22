@@ -30,11 +30,10 @@ from trading_agent.mentor.backtest.engine import RunResult, run_backtest
 from trading_agent.mentor.backtest.runs import (
     MarketCache,
     load_grid,
-    load_preregistered,
     params_id,
     write_run,
 )
-from trading_agent.mentor.periods import EvaluationPeriods
+from trading_agent.mentor.periods import EvaluationPeriods, load_preregistered
 from trading_agent.mentor.report.metrics import Metrics, trade_metrics
 from trading_agent.mentor.report.random_entry import Baseline, percentile, random_entry_baseline
 from trading_agent.mentor.report.walk_forward import WalkForwardResult, select_and_evaluate

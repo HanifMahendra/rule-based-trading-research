@@ -376,7 +376,9 @@ Checked per candle in this order (OWNER):
   occupies the instrument, including on the candle where it ends, is `skipped_busy` (R-E8).
 - **R-EN2** The holdout is never built or simulated unless the owner's approval text is passed
   explicitly (`sia mentor-backtest --include-holdout "<approval>"`); the text is stored with
-  the run and in the experiment log.
+  the run and in the experiment log. With an approval text, `run_backtest` itself refuses any
+  parameter set that is not pre-registered (R-V8, loaded with the periods from the config)
+  before building a setup, so a direct call is refused like the CLI (2026-10-22).
 - **R-EN3** Each run writes a new directory `artifacts/mentor/runs/<UTC time>-<params id>/`
   with `setups.csv` (every setup: period, status, reason, times in UTC and WIB, prices,
   results) and `run.json` (parameters, SHA256 of the 5M CSV, the slot bounds and the config,

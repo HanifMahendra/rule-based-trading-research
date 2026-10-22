@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,7 @@ from trading_agent.mentor.backtest.runs import (
     write_run,
 )
 from trading_agent.mentor.detectors.sweep import Sweep
-from trading_agent.mentor.periods import EvaluationPeriods
+from trading_agent.mentor.periods import EvaluationPeriods, load_periods, load_preregistered
 from trading_agent.mentor.strategy.lifecycle import Trade
 from trading_agent.mentor.strategy.params import SetupParams
 from trading_agent.mentor.strategy.setup import Setup
@@ -36,6 +36,9 @@ PERIODS = EvaluationPeriods(
     problem_start=pd.Timestamp("2024-01-16", tz="UTC"),
     frozen_on=date(2024, 1, 1),
 )
+REGISTERED = replace(PERIODS, holdout_registered=(SetupParams(),))
+# Spec R-V8: the four parameter sets the holdout may evaluate.
+R_V8_IDS = {"d6b2f7e9eb7f", "cd8e10ef5830", "9be589245a3a", "0cf33d60a374"}
 
 
 @dataclass
@@ -71,7 +74,7 @@ def _run(monkeypatch: pytest.MonkeyPatch, setups: dict[str, list[Setup]], ends: 
                      None, 1.0, 0.1, 0.9)
 
     monkeypatch.setattr(engine, "simulate", fake_simulate)
-    return run_backtest(markets, SetupParams(), PERIODS, holdout_approval=approval)  # type: ignore[arg-type]
+    return run_backtest(markets, SetupParams(), REGISTERED, holdout_approval=approval)  # type: ignore[arg-type]
 
 
 def test_one_position_at_a_time_in_placement_order(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -165,9 +168,11 @@ def test_code_version_outside_git(tmp_path: Path) -> None:
 
 
 def test_holdout_preregistration_is_exact() -> None:
-    from trading_agent.mentor.backtest.runs import load_preregistered, require_preregistered
+    from trading_agent.mentor.backtest.runs import require_preregistered
 
     registered = load_preregistered(CONFIG)
+    assert {params_id(p) for p in registered} == R_V8_IDS
+    assert load_periods(CONFIG).holdout_registered == registered
     assert len(registered) == 4
     assert {(p.sweep_variant, p.context_1h) for p in registered} == {
         ("ANY", True), ("ANY", False), ("TBS_only", True), ("TBS_only", False),
@@ -194,3 +199,50 @@ def test_cli_refuses_a_holdout_run_of_an_unregistered_grid(
     )
     with pytest.raises(PermissionError, match="not pre-registered"):
         main()
+
+
+def _guarded_markets(monkeypatch: pytest.MonkeyPatch) -> list[_Market]:
+    monkeypatch.setattr(
+        engine, "build_setups", lambda market, params: pytest.fail("setups were built")
+    )
+    return [_Market("long", C1H), _Market("short", C1H.mirror())]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [SetupParams(spread=0.2), SetupParams(min_rr=2.0), SetupParams(cancel_c="any"),
+     SetupParams(sweep_variant="TBS_only", timeout_n=24)],
+)
+def test_run_backtest_refuses_an_unregistered_holdout_run(
+    monkeypatch: pytest.MonkeyPatch, params: SetupParams
+) -> None:
+    markets = _guarded_markets(monkeypatch)
+    periods = load_periods(CONFIG)
+    with pytest.raises(PermissionError, match="not pre-registered"):
+        run_backtest(markets, params, periods, holdout_approval="owner ok")  # type: ignore[arg-type]
+
+
+def test_run_backtest_refuses_an_approval_without_a_registration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    markets = _guarded_markets(monkeypatch)
+    with pytest.raises(PermissionError, match="not pre-registered"):
+        run_backtest(markets, SetupParams(), PERIODS, holdout_approval="owner ok")  # type: ignore[arg-type]
+
+
+def test_run_backtest_without_approval_runs_any_parameter_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    markets = [_Market("long", C1H), _Market("short", C1H.mirror())]
+    monkeypatch.setattr(engine, "build_setups", lambda market, params: [])
+    result = run_backtest(markets, SetupParams(spread=0.2), load_periods(CONFIG))  # type: ignore[arg-type]
+    assert not result.holdout_included
+
+
+def test_run_backtest_accepts_a_registered_holdout_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    markets = [_Market("long", C1H), _Market("short", C1H.mirror())]
+    monkeypatch.setattr(engine, "build_setups", lambda market, params: [])
+    periods = load_periods(CONFIG)
+    for params in periods.holdout_registered:
+        result = run_backtest(markets, params, periods, holdout_approval="owner ok")  # type: ignore[arg-type]
+        assert result.holdout_included and result.records == ()

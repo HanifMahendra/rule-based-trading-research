@@ -234,7 +234,8 @@ def main() -> None:
         _run_mentor_data_command(args)
     elif args.command == "mentor-preregister":
         from trading_agent.backtest.comparison import append_experiment_log
-        from trading_agent.mentor.backtest.runs import load_preregistered, preregistration_record
+        from trading_agent.mentor.backtest.runs import preregistration_record
+        from trading_agent.mentor.periods import load_preregistered
 
         record = preregistration_record(args.config, load_preregistered(args.config))
         append_experiment_log(args.experiment_log, [record])
@@ -333,12 +334,9 @@ def _check_holdout_request(args: argparse.Namespace) -> None:
     """Before any data is read: a holdout run must use pre-registered parameters only (R-V8)."""
     if args.command != "mentor-backtest" or not args.include_holdout:
         return
-    from trading_agent.mentor.backtest.runs import (
-        load_grid,
-        load_preregistered,
-        require_preregistered,
-    )
+    from trading_agent.mentor.backtest.runs import load_grid, require_preregistered
     from trading_agent.mentor.data import SessionGrid
+    from trading_agent.mentor.periods import load_preregistered
     from trading_agent.mentor.strategy.params import SetupParams
 
     base = SetupParams(grid=SessionGrid(anchor=args.grid_anchor, timezone=args.grid_timezone))
