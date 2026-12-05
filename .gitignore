@@ -52,3 +52,9 @@ node_modules/
 
 # Local, Claude-specific agent notes; never published (owner decision 2026-10-19).
 CLAUDE.md
+
+# AI agent instructions & session handoff notes (local only)
+AGENTS.md
+AI.md
+GEMINI.md
+docs/NEXT_SESSION.md
